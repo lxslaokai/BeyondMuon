@@ -110,6 +110,7 @@ class AdamW_NS(Optimizer):
                 if weight_decay != 0.0:
                     param.add_(param, alpha=-lr * weight_decay)
 
+                # 论文式 (1)、(2)：分别对梯度和梯度平方做指数滑动平均。
                 first_moment.mul_(beta1).add_(grad, alpha=1.0 - beta1)
                 second_moment.mul_(beta2).addcmul_(grad, grad, value=1.0 - beta2)
 
@@ -126,6 +127,7 @@ class AdamW_NS(Optimizer):
                 else:
                     corrected_second_moment = second_moment / bias_correction2
 
+                # 式 (3) 实用版：偏差修正、加 eps；仅矩阵继续进入式 (6)。
                 rms_denominator = corrected_second_moment.sqrt().add_(eps)
                 rms_normalized_update = corrected_first_moment / rms_denominator
 
@@ -134,6 +136,7 @@ class AdamW_NS(Optimizer):
                 else:
                     update = rms_normalized_update
 
+                # 式 (3) 的减法；若 p != 1，实际减去的是谱变换后的方向。
                 param.add_(update, alpha=-lr)
 
         return loss

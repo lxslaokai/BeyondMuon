@@ -12,6 +12,7 @@ def zero_power_via_quintic_ns(matrix, steps=10, eps=1e-7):
     if matrix.ndim != 2:
         raise ValueError("zero_power_via_quintic_ns expects a 2D tensor")
 
+    # 论文算法 2：五次多项式近似极因子。式 (4)-(5) 的教材版见 course/equations.py。
     a, b, c = (3.4445, -4.7750, 2.0315)
     x = matrix.bfloat16() / (matrix.norm() + eps)
     transposed = matrix.size(0) > matrix.size(1)
@@ -44,6 +45,7 @@ def coupled_newton_schulz_sqrt_invsqrt(matrix, num_iters=15, eps=1e-6):
     size = matrix.shape[-1]
     eye = torch.eye(size, device=device, dtype=dtype)
 
+    # 算法 1 的工程版本：对角正则和 Frobenius 缩放后再迭代。
     trace = torch.trace(matrix)
     regularized = matrix + (eps + 1e-4 * trace / size) * eye
     scale = torch.norm(regularized, p=2)
@@ -52,6 +54,7 @@ def coupled_newton_schulz_sqrt_invsqrt(matrix, num_iters=15, eps=1e-6):
 
     sym_freq = max(1, min(num_iters // 3, 5))
     for idx in range(num_iters):
+        # 附录式 (12)-(14)、正文式 (8)：共享校正矩阵，两个乘法的左右顺序不同。
         transform = 0.5 * (3.0 * eye - z @ y)
         y = y @ transform
         z = transform @ z
@@ -69,6 +72,7 @@ def coupled_newton_schulz_sqrt_invsqrt(matrix, num_iters=15, eps=1e-6):
 def inverse_fourth_root_via_ns(matrix, ns_iters=15, eps=1e-6):
     """Compute X^(-1/4) by applying coupled NS twice."""
 
+    # §3.4 / 算法 3：代码取 sqrt(X^(-1/2))，与先开方再求逆根的推导顺序不同。
     _, inverse_square_root = coupled_newton_schulz_sqrt_invsqrt(
         matrix, num_iters=ns_iters, eps=eps
     )
@@ -88,6 +92,7 @@ def spectral_half_power_via_ns(update, ns_iters=15, eps=1e-6, prefer="auto"):
     rows, cols = update.shape
     use_right_gram = cols <= rows if prefer == "auto" else prefer == "right"
 
+    # 式 (6)-(7) 的 p=1/2 特例；选择较小的 Gram 矩阵，避免显式 SVD。
     if use_right_gram:
         gram_matrix = update.mT @ update
         inverse_fourth_root = inverse_fourth_root_via_ns(gram_matrix, ns_iters, eps)
@@ -124,6 +129,7 @@ def apply_spectral_transform(
             ]
         )
 
+    # 式 (6)：p=1 直接返回，0 走极因子，1/4 连续两次取半次幂。
     if spectral_exponent == 1.0:
         return update
     if spectral_exponent == 0.0:

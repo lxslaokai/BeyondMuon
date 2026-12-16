@@ -80,6 +80,7 @@ class SGDW_NS(Optimizer):
                     raise RuntimeError("SGDW_NS does not support sparse gradients")
 
                 param.mul_(1.0 - group["lr"] * group["weight_decay"])
+                # 论文 §3.4：动量输入分支。此处按 SGD 约定累积，不直接照抄式 (1)。
                 momentum_update = self._apply_momentum(param, grad, group)
 
                 if param.ndim > 1:
