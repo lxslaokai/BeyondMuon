@@ -37,9 +37,10 @@ def get(url, body=None, key=None):
         return r.read(5_000_000)
 
 
-def arxiv(query):
+def arxiv(query, get=get):
     params = urlencode({'search_query':query, 'start':0, 'max_results':20})
     feed = ET.fromstring(get('https://export.arxiv.org/api/query?' + params))
+    if feed.tag.split('}')[-1] != 'feed': raise ValueError('invalid arXiv feed')
     for p in feed.findall('{*}entry'):
         url = p.findtext('{*}id').replace('http:', 'https:')
         if 'api/errors' in url:
@@ -47,7 +48,7 @@ def arxiv(query):
         yield p.findtext('{*}title'), url, p.findtext('{*}published')[:4], p.findtext('{*}summary')
 
 
-def crossref(query):
+def crossref(query, get=get):
     params = urlencode({'query.title':query, 'rows':20, 'select':'title,DOI,published,abstract'})
     result = json.loads(get('https://api.crossref.org/works?' + params))
     for p in result['message']['items']:
@@ -56,7 +57,7 @@ def crossref(query):
             yield p['title'][0], 'https://doi.org/' + p['DOI'], str(year), p.get('abstract','')
 
 
-def patents(query):
+def patents(query, get=get):
     params = urlencode({'url':urlencode({'q':query,'num':25}), 'exp':''})
     result = json.loads(get('https://patents.google.com/xhr/query?' + params))['results']
     for cluster in result.get('cluster', []):
