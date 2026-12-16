@@ -2,6 +2,7 @@
 # reference: https://github.com/github/linguist/blob/master/docs/overrides.md#generated-code
 *.ipynb linguist-generated
 *.sh text eol=lf
+*.cmd text eol=crlf
 *.py text eol=lf
 *.md text eol=lf
 *.json text eol=lf
