@@ -114,6 +114,24 @@ dialog::backdrop{background:#13252b52}
 #body .entry{display:block;width:100%;margin-top:5px}
 #body label{display:block;font-weight:500;margin:12px 0}
 input[type=checkbox]{accent-color:var(--accent);vertical-align:middle;width:16px;height:16px}
+#body label.model-switch,.model-form .actions,.keep-key label{display:flex;align-items:center;gap:8px}
+#body label.model-switch{justify-content:space-between;font-size:16px;font-weight:650;margin:2px 0 5px;cursor:pointer}
+.model-form .tiny{font-size:13px;line-height:1.65}
+.model-form .entry{height:40px;font-size:14px;font-weight:400}
+#enable{appearance:none;position:relative;cursor:pointer;border:0;background:#b0bdc1;border-radius:20px;width:39px;height:23px;margin:0}
+#enable:checked{background:var(--accent)}
+#enable:before{content:'';display:block;width:17px;height:17px;background:white;border-radius:50%;position:absolute;left:3px;top:3px;box-shadow:0 1px 3px #12272138}
+#enable:checked:before{left:19px}
+.keep-key{background:var(--soft);border-radius:6px;padding:11px 14px;margin-top:17px}
+#body .keep-key label{display:flex;margin:0;font-weight:600;cursor:pointer}
+.keep-key input{margin:0}
+.keep-key .tiny{margin:3px 0 0 24px}
+.model-form .actions{margin-top:20px;justify-content:flex-end;flex-wrap:wrap}
+.model-form .danger{color:#ab362d;padding-inline:3px}
+#forget{margin-right:auto}
+#confirm,#modelError:not(:empty){margin-top:14px;font-size:13px}
+#confirmForget{padding:6px 12px}
+@media(max-width:450px){.model-form .actions{gap:4px}.model-form #save{padding:8px 12px}.model-form #forget{font-size:13px}#resetModel{padding:6px}.model-form .entry{font-size:16px}#keyStatus{font-size:12px}}
 .history{width:100%;display:block;text-align:left;white-space:normal;padding:12px 5px;border-bottom:1px solid var(--line);border-radius:0}
 .history span{display:block;color:var(--sub);font-size:13px;margin-top:5px}
 .empty{padding:34px 0;color:var(--sub)}
