@@ -11,3 +11,9 @@ input.txt
 env/
 venv/
 AGENTS.md
+runs/
+.venv/
+.env
+*.prof
+*.pstats
+.pytest_cache/
