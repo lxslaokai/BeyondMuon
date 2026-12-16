@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>BeyondMuon · 研究工作台</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="icons.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap top">
+    <div class="brand"><i data-icon="Orbit"></i>BeyondMuon</div><span class="subbrand">研究工作台</span>
+    <div class="tools">
+      <button id="history" title="任务历史" aria-label="任务历史"><i data-icon="History"></i><span>任务历史</span></button>
+      <button id="settings" title="模型设置" aria-label="模型设置"><i data-icon="Settings2"></i><span>模型设置</span></button>
+      <button id="exit" title="关闭本机服务" aria-label="关闭本机服务"><i data-icon="Power"></i></button>
+    </div>
+  </div></header>
+  <section class="band"><div class="wrap bar">
+    <div class="switch" aria-label="研究模式">
+      <button id="demo" aria-pressed="true"><i data-icon="Database"></i>离线演示</button>
+      <button id="live" aria-pressed="false"><i data-icon="Globe2"></i>联网研究</button>
+    </div>
+    <form id="search">
+      <div class="field"><i data-icon="Search"></i><input type="text" id="topic" maxlength="240" aria-label="研究主题" placeholder="研究方向、论文题名或 GitHub 仓库地址" autocomplete="off"></div>
+      <button id="run" class="primary" type="submit"></button>
+    </form>
+  </div></section>
+  <main class="wrap">
+    <div id="error" role="alert" hidden></div>
+    <div id="heading" class="heading"></div>
+    <div id="layout" class="layout">
+      <section class="result"><nav id="tabs" aria-label="研究结果"></nav><div id="content"></div></section>
+      <aside id="side"></aside>
+    </div>
+  </main>
+  <dialog id="modal" aria-labelledby="dialogTitle">
+    <div class="row modalhead"><h2 id="dialogTitle"></h2><button id="close" title="关闭" aria-label="关闭"><i data-icon="X"></i></button></div>
+    <div id="body"></div>
+  </dialog>
+</body>
+</html>
