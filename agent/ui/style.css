@@ -165,6 +165,12 @@ button.column{position:relative;display:flex;align-items:end;height:100%;padding
 .hit-count{font-size:13px!important;color:var(--sub)!important}
 .filters{display:flex;gap:10px;align-items:center;margin-bottom:12px}
 .filters .field{height:38px}
+.filterbar{min-height:30px;gap:8px}
+.filterbar .link{gap:5px}
+.filterbar .link svg{width:14px;height:14px}
+.no-results{padding:36px 0;text-align:center;color:var(--sub);border-top:1px solid var(--line);margin-top:8px}
+.no-results svg{display:block;color:var(--muted);width:26px;height:26px;margin:0 auto 10px}
+.result p,.subline span{overflow-wrap:anywhere}
 select,.entry{border:1px solid #c8d4d6;border-radius:5px;background:white;padding:7px 10px;max-width:100%}
 .note,#error{padding:12px 15px;background:#fff8ed;color:#865310;border-left:3px solid #d7a144;margin:16px 0;font-size:13px}
 .note.good{background:var(--tint);border-color:var(--accent);color:#164f42}
@@ -293,8 +299,14 @@ main.draft{display:grid;grid-template-columns:minmax(0,1fr) 322px;column-gap:36p
   .seg button{padding:3px 7px}.steps{columns:1}.filters:not(:has(#kind)) select{max-width:37%}
   #body{padding:12px 17px 18px}.modalhead{padding:11px 17px}.button{padding:7px 9px}
 }
-@media(max-width:430px){h1{font-size:17px}}
+@media(max-width:430px){
+  h1{font-size:17px}
+  td,th{padding-inline:5px}
+  .filterbar .tiny,.filterbar .link{font-size:12px}
+}
 @media(max-width:375px){
+  table{font-size:12px}td,th{padding-inline:3px}
+  td:first-child,th:first-child{padding-left:0}td:last-child,th:last-child{padding-right:0}
   .wrap{padding-inline:12px}.stat{padding-inline:9px;gap:7px}nav button small{display:none}
   .reading{font-size:12px}.column strong{font-size:10px}.stat .symbol{width:28px;height:30px}
   .figures .seg button{padding-inline:5px}.figures .row{gap:5px}.method{font-size:11px}
