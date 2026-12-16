@@ -19,6 +19,7 @@ class LiveTests(unittest.TestCase):
         self.assertNotIn('Muon', str(d))
         self.assertNotIn('matrix inverse', str(d))
         self.assertNotIn('stats', d)
+        self.assertNotIn('comparisons', d)
 
     def test_agent_keeps_query_edges_and_separates_patents(self):
         def fake(source, q):
@@ -36,6 +37,7 @@ class LiveTests(unittest.TestCase):
         for idea in d['ideas']:
             self.assertIn(idea['query'], [t['query'] for t in d['trace']])
             self.assertTrue(idea['hits'])
+            self.assertEqual(idea.get('review'), dict(papers=1, patents=0, failures=1))
 
     def test_no_remote_error_content_in_fallback(self):
         with patch('agent.adviser.propose', side_effect=ValueError('KEY:NEVER_ECHO')):
