@@ -39,18 +39,22 @@ class AdviserTests(unittest.TestCase):
                 pass
 
         with HTTPServer(('127.0.0.1', 0), MockModel) as srv:
-            t = threading.Thread(target=srv.serve_forever, daemon=True)
+            t = threading.Thread(target=srv.serve_forever, args=(.02,), daemon=True)
             t.start()
-            self.addCleanup(t.join, 2)
-            self.addCleanup(srv.shutdown)
-            model = adviser.configure(dict(enabled=True, endpoint=f'http://127.0.0.1:{srv.server_port}/chat/completions',
-                                           name='demo-local', key='test-only-123'))
-            self.assertEqual(adviser.propose(model, '图网络', [dict(title='Graph')])[0], item)
-            self.assertNotIn('test-only-123', str(calls))
-            self.assertEqual(calls[0]['model'], 'demo-local')
-            response['ideas'][0]['query'] = 'https://evil.example'
-            with self.assertRaises(ValueError):
-                adviser.propose(model, '图网络', [])
-            response['ideas'][0]['query'] = 'graph test-only-123'
-            with self.assertRaises(ValueError):
-                adviser.propose(model, '图网络', [])
+            try:
+                model = adviser.configure(dict(enabled=True, endpoint=f'http://127.0.0.1:{srv.server_port}/chat/completions',
+                                               name='demo-local', key='test-only-123'))
+                self.assertEqual(adviser.propose(model, '图网络', [dict(title='Graph')])[0], item)
+                self.assertNotIn('test-only-123', str(calls))
+                self.assertEqual(calls[0]['model'], 'demo-local')
+                response['ideas'][0]['query'] = 'https://evil.example'
+                with self.assertRaises(ValueError):
+                    adviser.propose(model, '图网络', [])
+                response['ideas'][0]['query'] = 'graph test-only-123'
+                with self.assertRaises(ValueError):
+                    adviser.propose(model, '图网络', [])
+            finally:
+                # Stop the selector before HTTPServer.__exit__ closes its socket on Windows.
+                srv.shutdown()
+                t.join(2)
+                self.assertFalse(t.is_alive())
