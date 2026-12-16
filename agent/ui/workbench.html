@@ -25,7 +25,8 @@
     <div id="error" role="alert" hidden></div>
     <div class="study replay">
       <form id="search">
-        <div class="field" id="topicField" hidden><i data-icon="Search"></i><input type="text" id="topic" maxlength="240" aria-label="研究主题" placeholder="研究方向、论文题名或 GitHub 仓库地址" autocomplete="off"></div>
+        <div class="field" id="topicField" hidden><i data-icon="Search"></i><input type="text" id="topic" maxlength="240" aria-label="研究主题" placeholder="关键词、论文题名或 GitHub 仓库地址" autocomplete="off" required></div>
+        <button id="analysisMode" type="button" title="调整分析方式" aria-haspopup="dialog"></button>
         <button id="run" class="primary" type="submit"></button>
       </form>
       <div id="heading" class="heading"></div>
