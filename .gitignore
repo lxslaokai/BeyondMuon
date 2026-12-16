@@ -14,6 +14,7 @@ AGENTS.md
 runs/
 .venv/
 .env
+*.dpapi
 *.prof
 *.pstats
 .pytest_cache/
