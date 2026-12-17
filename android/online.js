@@ -83,7 +83,10 @@ function createOnlineStudy({view,open,detach,save,local,copyDialog,hasReport}){
     if(op==='search'){snapshot=null;detach();show();}
     const id=++serial;
     if(!send({id,op,...fields})){info('安卓联网服务未就绪，请重新打开应用。',true);sync();return;}
-    const timer=setTimeout(()=>{if(pending?.id===id){cancel();info('等待超时，请稍后重试。',true);sync();}},op==='search'?36000:180000);
+    // Android returns the user's document choice asynchronously, even after several minutes.
+    const timer=['pdf','export'].includes(op)?null:setTimeout(()=>{
+      if(pending?.id===id){cancel();info('等待超时，请稍后重试。',true);sync();}
+    },op==='search'?36000:180000);
     pending={op,id,timer,...fields};info('');sync();
   }
   researchChannel.listen(data=>{

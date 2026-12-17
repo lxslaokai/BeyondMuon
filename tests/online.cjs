@@ -153,8 +153,12 @@ async function test(){
   assert.ok(await p.locator('.ev-point').last().evaluate(el=>el.getBoundingClientRect().top<document.querySelector('#dock').getBoundingClientRect().top),'new reply is offscreen');
   await shot('follow');
   for(const [width,height] of [[320,568],[780,360],[360,734]]){await p.setViewportSize({width,height});await fit();}
-  await tap('#webExport');const doc=await wait('export');assert.match(doc.text,/手录第 4 页/);assert.match(doc.text,/如何核对？/);
-  await reply(doc.id,{type:'saved'});await p.reload();await tap('[data-page=account]');await tap('[data-open-record="0"]');
+  await p.clock.install();await tap('#webExport');const doc=await wait('export');assert.match(doc.text,/手录第 4 页/);assert.match(doc.text,/如何核对？/);
+  await p.clock.fastForward(181000);
+  assert.equal(await p.isDisabled('#webExport'),true,'system file chooser incorrectly timed out');
+  await reply(doc.id,{type:'saved'});await p.getByText('Markdown 文件已保存',{exact:true}).waitFor();
+  console.log('PASS: system file chooser can return successfully after 181 seconds');
+  await p.reload();await tap('[data-page=account]');await tap('[data-open-record="0"]');
   await p.getByText('追问 1 · 如何核对？').waitFor();assert.equal(await p.locator('#askRun').count(),0);
   await tap('#webCopy');assert.equal(await p.inputValue('#localCopy'),doc.text);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
   console.log('PASS: PDF and manual evidence, two-source comparison, citation jump, bounded question payload, export and history');
