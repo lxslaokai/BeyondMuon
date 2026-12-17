@@ -62,5 +62,22 @@ public final class ResearchAuthTest {
         try {new ResearchClient().search("matrix");throw new AssertionError("expected paper failure");}
         catch(ResearchClient.Failure e){check(last.auth==null && e.getMessage().contains("Crossref"),"paper request mixed with model");}
         System.out.println("PASS: Crossref HTTP error stays separate and unauthenticated");
+        response=200;
+        for (boolean available:new boolean[]{true,false}) {
+            json="{\"is_available\":"+available+",\"balance_infos\":[{\"total_balance\":\"1234\"}]}";
+            check(new ResearchClient().checkKey(TEST_KEY)==available,"wrong availability");
+            check("GET".equals(last.getRequestMethod()) && last.body.size()==0 && !last.getInstanceFollowRedirects(),"unsafe check method");
+            check(last.getURL().toString().equals("https://api.deepseek.com/user/balance"),"wrong check route");
+            check(("Bearer "+TEST_KEY).equals(last.auth),"wrong check authorization");
+        }
+        json="{\"is_available\":\"true\"}";
+        try {new ResearchClient().checkKey(TEST_KEY);throw new AssertionError("accepted bad availability");}
+        catch(org.json.JSONException expected){}
+        for(int code:new int[]{301,401,402,403,429,500}) {
+            response=code;
+            try {new ResearchClient().checkKey(TEST_KEY);throw new AssertionError("accepted error");}
+            catch(ResearchClient.Failure e){check(e.getMessage().contains(""+code) && !e.getMessage().contains(TEST_KEY),"bad check error");}
+        }
+        System.out.println("PASS: simulated account GET, no body or redirect, strict availability, safe HTTP failures");
     }
 }

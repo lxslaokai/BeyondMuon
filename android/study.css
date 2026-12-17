@@ -66,7 +66,11 @@
 .net-report p{font-size:14px;margin:6px 0 10px;color:var(--sub)}
 .net-report .link{white-space:normal;text-align:left;justify-content:flex-start;line-height:1.5;gap:5px;font-size:14px}
 .net-report h3{margin-top:12px}
-.net-key{margin:7px 0}
+.net-credentials{display:flex;align-items:center;gap:12px;margin:7px 0;border-bottom:1px solid var(--line)}
+.net-credentials .net-key{flex:1;min-width:0;border:0}
+.net-repair{display:flex;gap:22px;margin-top:3px}
+.net-credentials .link,.net-repair .link{min-height:44px;gap:5px;white-space:nowrap}
+.net-credentials .link svg,.net-repair .link svg{width:16px;height:16px}
 .net-key.m-row>svg:first-child{background:var(--tint);color:var(--accent)}
 #connection[data-scope=online]{color:#32689d}
 @media(prefers-color-scheme:dark){#connection[data-scope=online]{color:#a1c8f4}}

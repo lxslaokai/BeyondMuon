@@ -86,19 +86,20 @@ final class KeyVault {
         int pad=(int)(a.getResources().getDisplayMetrics().density*20);
         panel.setPadding(pad,pad/2,pad,0);
         EditText input=new EditText(themed);
-        input.setHint("DeepSeek API Key");
+        input.setHint("完整的 DeepSeek API Key");
         input.setSingleLine();
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         input.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         input.setImeOptions(EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING | EditorInfo.IME_FLAG_NO_EXTRACT_UI);
         input.setSaveEnabled(false);
-        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(256)});
+        // Keep one extra character so an oversized paste cannot pass as a valid 256-char key.
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(257)});
         panel.addView(input);
         CheckBox remember=new CheckBox(themed);
         remember.setText("在本机加密保存");
         remember.setChecked(!"session".equals(status()));
         panel.addView(remember);
-        builder.setTitle("DeepSeek 密钥").setMessage("仅在确认生成报告后调用模型。取消勾选并保存将改为仅本次使用，移除原先保存的密钥。")
+        builder.setTitle("DeepSeek 密钥").setMessage("仅限 DeepSeek 开放平台的 API Key，不是登录密码或第三方平台密钥。取消勾选并保存会移除旧密钥。")
                 .setView(panel).setPositiveButton("保存",null).setNegativeButton("取消",null);
         if (!"none".equals(status())) builder.setNeutralButton("删除密钥",null);
         AlertDialog dialog=builder.create();
@@ -106,8 +107,11 @@ final class KeyVault {
         dialog.setOnDismissListener(d->{input.getText().clear();done.run();});
         dialog.setOnShowListener(d->{
             dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
-                String value=input.getText().toString().trim();
-                if (!value.matches("[A-Za-z0-9._-]{12,256}")) { input.setError("请核对密钥格式"); return; }
+                String raw=input.getText().toString();
+                String value=raw.trim().replaceFirst("(?i)^Bearer\\s+","");
+                if (raw.length()>256 || !value.matches("[A-Za-z0-9._-]{12,256}") || value.contains("...")) {
+                    input.setError("请粘贴完整密钥，不要使用省略号、星号或引号"); return;
+                }
                 try {
                     save(value,remember.isChecked());
                     Toast.makeText(a,remember.isChecked()?"已在本机加密保存":"仅本次使用",Toast.LENGTH_SHORT).show();

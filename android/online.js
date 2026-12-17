@@ -29,7 +29,7 @@ function validOnline(data){
 function createOnlineStudy({view,open,detach,save,local,copyDialog,hasReport}){
   const send=researchChannel.send;
   const presets=['matrix inverse square root','Muon Newton-Schulz','adaptive gradient methods'];
-  let keyState='waiting',pending=null,serial=0,snapshot=null,draft=null,status='',failed=false;
+  let keyState='waiting',pending=null,serial=0,snapshot=null,draft=null,status='',failed=false,authError=false;
   const keyLabel=()=>({saved:'本机加密保存',session:'仅本次使用',none:'未设置',waiting:'等待安卓服务'})[keyState];
   const hasKey=()=>keyState==='saved'||keyState==='session';
   const doiUrl=p=>'https://doi.org/'+p.doi.split('/').map(encodeURIComponent).join('/');
@@ -39,10 +39,11 @@ function createOnlineStudy({view,open,detach,save,local,copyDialog,hasReport}){
       <button id="chooseOnline" aria-pressed="${web}">${ico('Globe2')}联网查文献</button></div>`;
   }
   function settings(){
-    return `<button class="m-row net-key" data-config-key>${ico('KeyRound')}<span><b>DeepSeek 密钥</b>
-      <small data-key-label>${keyLabel()}</small></span>${ico('ChevronRight')}</button>`;
+    return `<div class="net-credentials"><button class="m-row net-key" data-config-key>${ico('KeyRound')}<span><b>DeepSeek 密钥</b>
+      <small data-key-label>${keyLabel()}</small></span>${ico('ChevronRight')}</button>
+      <button class="link" data-check-key hidden>${ico('ShieldCheck')}检测密钥</button></div>`;
   }
-  function info(text,error=false){status=text;failed=error;}
+  function info(text,error=false,auth=false){status=text;failed=error;authError=auth;}
   function cancel(){
     if(!pending)return;
     send({op:'cancel',id:pending.id});clearTimeout(pending.timer);
@@ -56,6 +57,7 @@ function createOnlineStudy({view,open,detach,save,local,copyDialog,hasReport}){
     badge.dataset.scope=web?'online':'local';
     badge.textContent=web?(pending?'请求中':'按次联网'):'本机离线';
     view.querySelectorAll('[data-key-label]').forEach(el=>el.textContent=keyLabel());
+    view.querySelectorAll('.net-credentials [data-check-key]').forEach(el=>{el.hidden=!hasKey();el.disabled=!!pending;});
     if(!web)return;
     const ai=$('#aiRun');
     if(ai){
@@ -65,6 +67,9 @@ function createOnlineStudy({view,open,detach,save,local,copyDialog,hasReport}){
     $('#webRun').disabled=$('#webQuery').disabled=!!pending;
     const box=$('#webState');box.classList.toggle('failed',failed);
     box.innerHTML=pending?`<span>${pending.op==='search'?'正在查询 Crossref…':'等待确认或生成报告…'}</span><button class="link" id="webCancel">${ico('X')}取消</button>`:esc(status);
+    if(authError&&hasKey())box.innerHTML=`<div><p>${esc(status)}</p><div class="net-repair">
+      <button class="link" data-check-key>${ico('ShieldCheck')}检测密钥</button>
+      <button class="link" data-config-key>${ico('KeyRound')}更换密钥</button></div></div>`;
   }
   new MutationObserver(sync).observe(view,{childList:true});
   function start(op,fields){
@@ -80,7 +85,7 @@ function createOnlineStudy({view,open,detach,save,local,copyDialog,hasReport}){
     if(data.type==='status'&&['none','saved','session'].includes(data.key)){keyState=data.key;sync();return;}
     if(!pending||pending.id!==data.id||!$('#webQuery'))return;
     const request=pending;clearTimeout(pending.timer);pending=null;
-    if(data.type==='error'){info(data.message,true);sync();return;}
+    if(data.type==='error'||data.type==='authError'){info(data.message,true,data.type==='authError');sync();return;}
     const fresh=request.op==='search'&&data.type==='results';
     if(fresh&&Array.isArray(data.papers)&&data.papers.length===0){
       snapshot=null;info('本次没有可核对的 DOI 题录，请换用英文关键词。',true);show();return;
@@ -143,7 +148,10 @@ function createOnlineStudy({view,open,detach,save,local,copyDialog,hasReport}){
   view.addEventListener('click',e=>{
     const b=e.target.closest('button');if(!b)return;
     if(b.id==='chooseLocal'&&$('#webQuery')){cancel();local();return;}
-    if(b.hasAttribute('data-config-key')||(b.id==='aiRun'&&!hasKey())){
+    if(b.hasAttribute('data-check-key')){
+      if(pending||!hasKey())return;
+      if(!send({op:'checkKey'}))dialog('安卓服务未连接','<p>请重新打开应用，然后重试。</p>');
+    }else if(b.hasAttribute('data-config-key')||(b.id==='aiRun'&&!hasKey())){
       if(pending)return;
       if(!send({op:'configure'}))dialog('安卓服务未连接','<p>请重新打开应用，然后重试。</p>');
     }else if(b.id==='aiRun'&&snapshot)start('report',{snapshot});

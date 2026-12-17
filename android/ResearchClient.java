@@ -20,11 +20,14 @@ final class ResearchClient {
     static final String MODEL_NAME = "deepseek-flash";
     private static final String PAPERS = "https://api.crossref.org/works?rows=8&select=DOI,title,issued,container-title&query.bibliographic=";
     private static final String MODEL = "https://api.deepseek.com/chat/completions";
+    private static final String ACCOUNT = "https://api.deepseek.com/user/balance";
     private volatile HttpsURLConnection active;
     private volatile boolean cancelled;
 
     static final class Failure extends IOException {
-        Failure(String safeMessage) { super(safeMessage); }
+        final int status;
+        Failure(String safeMessage) { this(0,safeMessage); }
+        Failure(int status,String safeMessage) { super(safeMessage);this.status=status; }
     }
 
     void cancel() {
@@ -34,6 +37,10 @@ final class ResearchClient {
     }
 
     private JSONObject request(String address, JSONObject body, String secret) throws Exception {
+        boolean deepSeek=MODEL.equals(address) || ACCOUNT.equals(address);
+        if (MODEL.equals(address)!=(body!=null) || (!deepSeek && (!address.startsWith(PAPERS) || secret!=null)))
+            throw new Failure("请求位置有误，未发送。");
+        if (deepSeek && (secret==null || secret.isEmpty())) throw new Failure("请先设置 DeepSeek 密钥。");
         HttpsURLConnection c = (HttpsURLConnection)new URL(address).openConnection();
         active = c;
         try {
@@ -42,13 +49,12 @@ final class ResearchClient {
             c.setUseCaches(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(body == null ? 18000 : 55000);
-            c.setRequestProperty("User-Agent", "BeyondMuon/7.1 (Android; academic metadata reader)");
+            c.setRequestProperty("User-Agent", "BeyondMuon/7.1.1 (Android; academic metadata reader)");
             c.setRequestProperty("Accept", "application/json");
+            if (deepSeek) c.setRequestProperty("Authorization", "Bearer " + secret);
             if (body != null) {
-                if (!MODEL.equals(address) || secret == null || secret.isEmpty()) throw new Failure("请先设置 DeepSeek 密钥。");
                 c.setRequestMethod("POST");
                 c.setDoOutput(true);
-                c.setRequestProperty("Authorization", "Bearer " + secret);
                 c.setRequestProperty("Content-Type", "application/json; charset=utf-8");
                 byte[] data = body.toString().getBytes(StandardCharsets.UTF_8);
                 c.setFixedLengthStreamingMode(data.length);
@@ -56,10 +62,11 @@ final class ResearchClient {
                 try (OutputStream os = c.getOutputStream()) { os.write(data); }
             }
             int code = c.getResponseCode();
-            if (code == 429) throw new Failure("请求过于频繁，请稍后重试。");
-            if (body != null && (code == 401 || code == 403)) throw new Failure("DeepSeek 鉴权失败，请核对密钥或账号权限。");
-            if (body != null && code == 402) throw new Failure("DeepSeek 余额不足，本次未生成报告。");
-            if (code != 200) throw new Failure((body == null ? "Crossref" : "DeepSeek") + " 返回 HTTP " + code + "，请稍后重试。");
+            if (deepSeek && code==401) throw new Failure(code,"DeepSeek 401：密钥未通过验证。请核对是否为开放平台的完整 API Key。");
+            if (deepSeek && code==403) throw new Failure(code,"DeepSeek 403：访问被拒绝。请检查账号权限或网络访问限制。");
+            if (deepSeek && code==402) throw new Failure(code,"DeepSeek 402：可用余额不足，请在开放平台核对。");
+            if (code!=200) throw new Failure((deepSeek?"DeepSeek":"Crossref")+" HTTP "+code+
+                    (code==429?"：请求过于频繁，请稍后再试。":"：请求未成功，请稍后再试。"));
             try (InputStream in = c.getInputStream(); ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
                 byte[] chunk = new byte[8192];
                 for (int n; (n = in.read(chunk)) != -1;) {
@@ -74,6 +81,12 @@ final class ResearchClient {
 
     JSONArray search(String query) throws Exception {
         return papers(request(PAPERS + URLEncoder.encode(query,"UTF-8"),null,null));
+    }
+
+    boolean checkKey(String secret) throws Exception {
+        Object value=request(ACCOUNT,null,secret).get("is_available");
+        if (!(value instanceof Boolean)) throw new JSONException("invalid availability");
+        return (boolean)value;
     }
 
     private static String first(JSONArray a, int max) {
