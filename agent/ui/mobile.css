@@ -10,8 +10,15 @@ body.handheld{padding-bottom:calc(84px + env(safe-area-inset-bottom));scroll-pad
 #mobileTop button{width:44px;color:var(--sub);margin-right:-9px}
 #connection{display:flex;align-items:center;gap:6px;margin-left:auto;color:var(--accent);font-size:12px}
 #connection:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+#notice{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;color:var(--amber);font-size:13px;gap:4px;background:#fff8ed;padding-block:7px}
+#notice svg{width:16px;height:16px}
+#notice button{gap:3px;min-height:40px}
+#installStatus{display:flex;gap:9px;align-items:center;color:var(--sub);font-size:14px;margin:15px 0 6px}
+#installStatus svg{color:var(--accent)}
+.handheld #notice:not([hidden])~main.replay #run,.handheld #notice:not([hidden])~main .replay #run{display:none}
 #dock{position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:3;background:white;display:grid;width:min(100%,680px);grid-template-columns:repeat(5,minmax(0,1fr));border:0;border-top:1px solid var(--line);padding:4px 5px calc(4px + env(safe-area-inset-bottom));gap:0}
-#dock button{padding:6px 0;gap:4px;flex-direction:column;font-size:12px;line-height:1.4;color:var(--muted);min-height:57px}
+#dock button{padding:6px 0;gap:4px;flex-direction:column;font-size:12px;line-height:1.4;color:var(--muted);min-height:57px;-webkit-tap-highlight-color:transparent}
+#dock button:active{background:var(--tint)}
 #dock svg{display:block;width:21px;height:21px}
 #dock [aria-current]{color:var(--accent);font-weight:650}
 #dock [aria-current] svg{stroke-width:2.25}

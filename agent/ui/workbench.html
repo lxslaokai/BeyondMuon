@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BeyondMuon · 研究工作台</title>
+  <meta name="theme-color" content="#066f62">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="mobile.css">
   <script src="icons.js" defer></script>
@@ -29,7 +33,7 @@
     <span id="connection" class="tiny" role="status"></span>
     <button id="desktopOpen" aria-label="桌面视图" title="桌面视图"><i data-icon="Monitor"></i></button>
   </div>
-  <div id="notice" class="wrap" hidden></div>
+  <div id="notice" class="wrap" role="status" hidden><span><i data-icon="WifiOff"></i> 服务未连接，仅可阅读课程资料</span><button id="reconnect" class="link"><i data-icon="RotateCcw"></i>重新连接</button></div>
   <section id="mobileView" aria-label="随身研究台" hidden></section>
   <main class="wrap">
     <div id="error" role="alert" hidden></div>
