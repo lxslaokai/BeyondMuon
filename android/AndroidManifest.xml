@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="org.beyondmuon.research" android:versionCode="700" android:versionName="7.0">
+    package="org.beyondmuon.research" android:versionCode="701" android:versionName="7.0.1">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="36" />
     <application android:label="BeyondMuon" android:theme="@style/AppTheme"
         android:icon="@mipmap/launcher" android:roundIcon="@mipmap/launcher"

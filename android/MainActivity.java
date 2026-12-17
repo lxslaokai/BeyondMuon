@@ -7,13 +7,11 @@ import android.os.Bundle;
 import android.view.Gravity;
 import android.view.WindowInsets;
 import android.webkit.WebResourceRequest;
-import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.FrameLayout;
 import android.widget.TextView;
-import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -56,13 +54,11 @@ public final class MainActivity extends Activity {
         settings.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         settings.setDomStorageEnabled(true);
         settings.setJavaScriptEnabled(true);
+        // The inline main document can itself be a data: request. Let WebView load it;
+        // network access is disabled above and the bundled page has a restrictive CSP.
         page.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
                 return true;
-            }
-            @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest request) {
-                return new WebResourceResponse("text/plain", "UTF-8", 403, "Offline", null,
-                        new ByteArrayInputStream(new byte[0]));
             }
         });
         frame.addView(page, FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT);
