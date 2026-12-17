@@ -78,7 +78,8 @@ body.handheld{--surface:white;min-height:100vh;min-height:100dvh;background:var(
 .handheld .draft aside,.handheld .draft:has(#error:not([hidden])) aside{grid-column:1;grid-row:auto}
 .handheld aside{border:0;border-top:1px solid var(--line);padding:20px 0 0}
 .handheld .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
-.handheld .study #run,.handheld .study #download{min-width:44px}
+.handheld .study #run,.handheld .study #download{min-width:44px;min-height:44px}
+.handheld .draft #analysisMode:disabled{opacity:1;color:var(--sub);background:none;padding-inline:0;cursor:default}
 .handheld .draft #topicField{min-height:44px}
 .handheld .draft #analysisMode{min-width:0}
 .handheld #tabs{gap:10px;overflow-x:auto;justify-content:space-between}

@@ -13,6 +13,21 @@ module.exports=async function handheld(page){
     for(const route of ['home','study','library','lab','account']){
       await tap(route);
       await frame();
+      if(route==='home'){
+        await page.tap('[data-action=replay]');
+        await page.waitForSelector('#toIdeas');
+        for(const id of ['#run','#download']){
+          const box=await page.locator(id).boundingBox();
+          verify(box.height>=44&&box.width>=44,`${id} at ${width}: ${box.width}x${box.height}`);
+        }
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+        await tap('home');
+      }
+      if(route==='study'){
+        const mode=page.locator('#analysisMode');
+        verify(await mode.evaluate(el=>getComputedStyle(el).opacity==='1'&&el.querySelectorAll('svg').length<=1),
+          `rules-only mode looks like an unavailable menu at ${width}`);
+      }
       const info=await page.evaluate(()=>({
         fits:document.documentElement.scrollWidth<=innerWidth+1,
         nav:[...document.querySelectorAll('#dock button')].every(b=>{
