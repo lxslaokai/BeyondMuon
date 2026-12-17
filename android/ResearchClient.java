@@ -18,7 +18,8 @@ import javax.net.ssl.HttpsURLConnection;
 /** One cancellable request. Endpoints and the model are not supplied by the page. */
 final class ResearchClient {
     static final String MODEL_NAME = "deepseek-flash";
-    private static final String PAPERS = "https://api.crossref.org/works?rows=8&select=DOI,title,issued,container-title&query.bibliographic=";
+    private static final String PAPERS = "https://api.crossref.org/works?rows=8&select=DOI,title,issued,container-title,abstract&query.bibliographic=";
+    private static final String PMC="https://www.ebi.ac.uk/europepmc/webservices/rest/";
     private static final String MODEL = "https://api.deepseek.com/chat/completions";
     private static final String ACCOUNT = "https://api.deepseek.com/user/balance";
     private volatile HttpsURLConnection active;
@@ -37,8 +38,12 @@ final class ResearchClient {
     }
 
     private JSONObject request(String address, JSONObject body, String secret) throws Exception {
+        return new JSONObject(raw(address,body,secret));
+    }
+    private String raw(String address, JSONObject body, String secret) throws Exception {
         boolean deepSeek=MODEL.equals(address) || ACCOUNT.equals(address);
-        if (MODEL.equals(address)!=(body!=null) || (!deepSeek && (!address.startsWith(PAPERS) || secret!=null)))
+        boolean pmc=address.startsWith(PMC);
+        if (MODEL.equals(address)!=(body!=null) || (!deepSeek && ((!address.startsWith(PAPERS)&&!pmc) || secret!=null)))
             throw new Failure("请求位置有误，未发送。");
         if (deepSeek && (secret==null || secret.isEmpty())) throw new Failure("请先设置 DeepSeek 密钥。");
         HttpsURLConnection c = (HttpsURLConnection)new URL(address).openConnection();
@@ -49,8 +54,8 @@ final class ResearchClient {
             c.setUseCaches(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(body == null ? 18000 : 55000);
-            c.setRequestProperty("User-Agent", "BeyondMuon/7.1.1 (Android; academic metadata reader)");
-            c.setRequestProperty("Accept", "application/json");
+            c.setRequestProperty("User-Agent", "BeyondMuon/8.0 (Android; academic research)");
+            c.setRequestProperty("Accept", address.endsWith("/fullTextXML")?"application/xml":"application/json");
             if (deepSeek) c.setRequestProperty("Authorization", "Bearer " + secret);
             if (body != null) {
                 c.setRequestMethod("POST");
@@ -65,22 +70,37 @@ final class ResearchClient {
             if (deepSeek && code==401) throw new Failure(code,"DeepSeek 401：密钥未通过验证。请核对是否为开放平台的完整 API Key。");
             if (deepSeek && code==403) throw new Failure(code,"DeepSeek 403：访问被拒绝。请检查账号权限或网络访问限制。");
             if (deepSeek && code==402) throw new Failure(code,"DeepSeek 402：可用余额不足，请在开放平台核对。");
-            if (code!=200) throw new Failure((deepSeek?"DeepSeek":"Crossref")+" HTTP "+code+
+            if (code!=200) throw new Failure((deepSeek?"DeepSeek":pmc?"Europe PMC":"Crossref")+" HTTP "+code+
                     (code==429?"：请求过于频繁，请稍后再试。":"：请求未成功，请稍后再试。"));
             try (InputStream in = c.getInputStream(); ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
                 byte[] chunk = new byte[8192];
                 for (int n; (n = in.read(chunk)) != -1;) {
                     if (cancelled) throw new IOException();
-                    if (buffer.size() + n > 512 * 1024) throw new Failure("返回内容过大，请缩短检索词。");
+                    if (buffer.size() + n > (pmc?2000000:512*1024)) throw new Failure("返回内容过大，请缩短检索词或改用 PDF。");
                     buffer.write(chunk,0,n);
                 }
-                return new JSONObject(buffer.toString("UTF-8"));
+                return buffer.toString("UTF-8");
             }
         } finally { active = null; c.disconnect(); }
     }
 
     JSONArray search(String query) throws Exception {
         return papers(request(PAPERS + URLEncoder.encode(query,"UTF-8"),null,null));
+    }
+
+    JSONArray open(JSONArray papers,int index)throws Exception{
+        JSONObject p=papers.getJSONObject(index);String doi=p.optString("doi","");
+        if(doi.isEmpty()||doi.contains("\"")||p.has("pmcid"))throw new Failure("此资料不能补充开放正文。");
+        String query=URLEncoder.encode("DOI:\""+doi+"\" AND OPEN_ACCESS:Y","UTF-8");
+        JSONArray hits=request(PMC+"search?format=json&pageSize=5&query="+query,null,null).getJSONObject("resultList").getJSONArray("result");
+        for(int i=0;i<hits.length();i++){
+            JSONObject hit=hits.getJSONObject(i);String id=hit.optString("pmcid","");
+            if(doi.equalsIgnoreCase(hit.optString("doi"))&&"Y".equals(hit.optString("isOpenAccess"))&&id.matches("PMC[0-9]{1,12}")){
+                String xml=raw(PMC+id+"/fullTextXML",null,null);
+                return new JSONArray(papers.toString()).put(index,Reading.enrich(p,id,xml));
+            }
+        }
+        throw new Failure("Europe PMC 未找到该 DOI 的开放正文，可导入 PDF。");
     }
 
     boolean checkKey(String secret) throws Exception {
@@ -108,7 +128,7 @@ final class ResearchClient {
             JSONArray parts = issued == null ? null : issued.optJSONArray("date-parts");
             JSONArray date = parts == null ? null : parts.optJSONArray(0);
             int year = date == null ? 0 : date.optInt(0,0);
-            clean.put(new JSONObject().put("title",title).put("doi",doi)
+            clean.put(new JSONObject().put("title",title).put("doi",doi).put("parts",Reading.abstractParts(row))
                     .put("venue",first(row.optJSONArray("container-title"),120))
                     .put("year",year>999 && year<10000 ? String.valueOf(year) : ""));
         }
@@ -133,7 +153,7 @@ final class ResearchClient {
                 .put("response_format",new JSONObject().put("type","json_object")).put("max_tokens",1200);
     }
 
-    private static String prose(JSONObject obj, String field) throws JSONException {
+    static String prose(JSONObject obj, String field) throws JSONException {
         Object value=obj.get(field);
         if (!(value instanceof String)) throw new JSONException("text");
         String s=((String)value).trim();
@@ -158,6 +178,16 @@ final class ResearchClient {
     }
 
     JSONObject generate(String query, JSONArray papers, String secret) throws Exception {
+        return generate(query,papers,secret,null,"");
+    }
+    JSONObject generate(String query, JSONArray papers, String secret,JSONObject prior,String question) throws Exception {
+        JSONObject payload=Reading.payload(query,papers,prior,question);
+        if(payload.getJSONObject("evidence").length()>0){
+            JSONObject response=request(MODEL,Reading.prompt(payload),secret);
+            JSONObject choice=response.getJSONArray("choices").getJSONObject(0);
+            if(response.toString().contains(secret)||!"stop".equals(choice.optString("finish_reason")))throw new JSONException("incomplete");
+            return Reading.verify(new JSONObject(choice.getJSONObject("message").getString("content")),payload,prior,question);
+        }
         JSONObject reply=request(MODEL,prompt(query,papers),secret);
         if (reply.toString().contains(secret)) throw new Failure("返回内容异常，报告未保存。");
         return verifiedReport(reply,papers.length());
