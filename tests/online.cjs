@@ -97,5 +97,40 @@ async function test(){
   }
   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
   console.log('PASS: offline history, legacy note preserved, cancellation, stale message, failure, three viewports');
+
+  // Six synthetic records exercise the source buttons below the first screen without a model call.
+  await p.setViewportSize({width:360,height:734});
+  await tap('[data-page=home]');await tap('#onlineNew');
+  await reply(0,{type:'status',key:'session'});
+  await p.fill('#webQuery','matrix iteration demo');await tap('#webRun');
+  const six=Array.from({length:6},(_,i)=>({title:`Synthetic matrix iteration study ${i+1}`,year:'2024',venue:'Fixture',doi:`10.1234/demo-${i+1}`}));
+  const search=await wait('search');await reply(search.id,{type:'results',papers:six});
+  await tap('#aiRun');const request=await wait('report');assert.equal(request.snapshot,search.id);
+  const leads=[1,2,6].map(paper=>({paper,text:`模拟建议 ${paper}：查阅原文，核对矩阵归一化方式、迭代次数和收敛条件。`}));
+  await reply(request.id,{type:'report',report:{leads,next:'逐项核对来源'}});
+  await p.getByText('阅读报告已保存到本机',{exact:true}).waitFor();await fit();
+  assert.match(await p.innerText('.net-report'),/仅依据题录，未读全文/);
+  assert.equal(await p.innerText('#aiRun'),'重新生成');
+  await shot('mock-six');
+  for(const {paper,text} of leads){
+    const source=`[data-source="${paper}"]`;
+    assert.equal(await p.innerText(source+' + p'),text);
+    await p.locator(source).evaluate(b=>b.scrollIntoView({block:'center'}));
+    await tap(source);
+    const target=p.locator(`#ref${paper} h3`);
+    assert.equal(await target.innerText(),six[paper-1].title);
+    await p.waitForFunction(id=>{
+      const r=document.querySelector('#ref'+id+' h3').getBoundingClientRect();
+      return r.top>=0 && r.bottom<=document.querySelector('#dock').getBoundingClientRect().top;
+    },paper);
+  }
+  await tap('#webCopy');const exported=await p.inputValue('#localCopy');await tap('#close');
+  for(const {paper,text} of leads)assert.ok(exported.includes(`- [${paper}] ${text}`));
+  six.forEach((item,i)=>assert.ok(exported.includes(`[${i+1}] ${item.title} · Fixture · 2024\nhttps://doi.org/${item.doi}`)));
+  await p.reload();await tap('[data-page=account]');await tap('[data-open-record="0"]');
+  await p.waitForSelector('.net-report');assert.equal(await p.locator('#aiRun').count(),0);
+  await tap('#webCopy');assert.equal(await p.inputValue('#localCopy'),exported);
+  assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+  console.log('PASS: synthetic six-paper report, visible source targets 1/2/6, matching DOI list and identical offline Markdown preview after reload');
 }
 test().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>browser?.close());
