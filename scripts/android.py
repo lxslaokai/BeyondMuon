@@ -1,4 +1,4 @@
-"""Build the offline application using only a JDK and Android SDK build tools."""
+"""Build the local-first application using only a JDK and Android SDK build tools."""
 import argparse
 from getpass import getpass
 from hashlib import sha256
@@ -52,15 +52,16 @@ def verify(apk, tools, java):
     # Legacy Windows aapt fails to open a full path containing Chinese characters.
     aapt = tools / ('aapt2'+EXE)
     info = run(aapt, 'dump', 'badging', apk)
-    for line in (f"package: name='{PACKAGE}' versionCode='701' versionName='7.0.1'", "minSdkVersion:'26'",
+    for line in (f"package: name='{PACKAGE}' versionCode='710' versionName='7.1'", "minSdkVersion:'26'",
                  "targetSdkVersion:'36'", f"launchable-activity: name='{PACKAGE}.MainActivity'"):
         if line not in info:
             raise ValueError('missing metadata: '+line+'\n'+info)
     permissions = run(aapt, 'dump', 'permissions', apk)
-    if 'permission' in permissions or 'uses-permission' in info or 'application-debuggable' in info:
+    declared = [line.strip() for line in permissions.splitlines() if 'permission' in line]
+    if declared != ["uses-permission: name='android.permission.INTERNET'"] or 'application-debuggable' in info:
         raise ValueError('unexpected manifest permissions or debugging enabled')
     print('PASS: zipalign 4; exact offline asset; manifest, classes, resources only')
-    print('PASS:', PACKAGE, '7.0.1 (701); SDK 26..target 36; launcher MainActivity; zero permissions; non-debuggable')
+    print('PASS:', PACKAGE, '7.1 (710); SDK 26..target 36; launcher MainActivity; INTERNET only; non-debuggable')
     print('APK bytes:', apk.stat().st_size)
     print('APK SHA-256:', sha256(apk.read_bytes()).hexdigest())
 
@@ -77,7 +78,7 @@ def build(args, work, java, password):
     run(aapt, 'link', '-I', platform, '--manifest', APP / 'AndroidManifest.xml', '--java', generated,
         '-A', assets, '-o', unsigned, work / 'res.zip')
     run(args.jdk / 'bin' / ('javac'+EXE), '--release', '8', '-encoding', 'UTF-8', '-classpath', platform,
-        '-d', classes, APP / 'MainActivity.java', *generated.rglob('R.java'))
+        '-d', classes, *sorted(APP.glob('*.java')), *generated.rglob('R.java'))
     run(java, '-cp', tools / 'lib/d8.jar', 'com.android.tools.r8.D8', '--min-api', '26', '--release',
         '--lib', platform, '--output', work, *sorted(classes.rglob('*.class')))
     with zipfile.ZipFile(unsigned, 'a') as archive:

@@ -4,6 +4,9 @@ import android.app.Activity;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
+import android.net.Uri;
+import android.webkit.WebMessage;
+import android.webkit.WebMessagePort;
 import android.view.Gravity;
 import android.view.WindowInsets;
 import android.webkit.WebResourceRequest;
@@ -21,6 +24,7 @@ public final class MainActivity extends Activity {
     // Stable private DOM-storage origin. The main document is read from the APK, not fetched.
     private static final String ORIGIN = "https://appassets.androidplatform.net/index.html";
     private WebView page;
+    private ResearchPort research;
 
     @Override public void onCreate(Bundle saved) {
         super.onCreate(saved);
@@ -57,6 +61,13 @@ public final class MainActivity extends Activity {
         // The inline main document can itself be a data: request. Let WebView load it;
         // network access is disabled above and the bundled page has a restrictive CSP.
         page.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) {
+                if (research != null || v != page || url == null || !ORIGIN.equals(url.split("#",2)[0])) return;
+                WebMessagePort[] ports = v.createWebMessageChannel();
+                research = new ResearchPort(MainActivity.this,ports[0]);
+                v.postWebMessage(new WebMessage("bm:research:1",new WebMessagePort[]{ports[1]}),
+                        Uri.parse("https://appassets.androidplatform.net"));
+            }
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
                 return true;
             }
@@ -103,6 +114,7 @@ public final class MainActivity extends Activity {
     @Override public void onBackPressed() { back(); }
 
     @Override protected void onDestroy() {
+        if (research != null) research.close();
         if (page != null) {
             ((FrameLayout)page.getParent()).removeView(page);
             page.destroy();
