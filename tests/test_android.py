@@ -24,17 +24,18 @@ class AndroidTests(unittest.TestCase):
 
     def test_android_update_preserves_offline_origin_and_records(self):
         root = ET.parse(APP / 'AndroidManifest.xml').getroot()
-        self.assertGreater(int(root.get(A+'versionCode')), 700)
-        self.assertEqual(root.get(A+'versionName'), '7.0.1')
-        self.assertIn('BeyondMuon V7.0.1', render(android=True))
+        self.assertEqual(int(root.get(A+'versionCode')), 710)
+        self.assertEqual(root.get(A+'versionName'), '7.1')
+        self.assertIn('BeyondMuon V7.1', render(android=True))
         self.assertIn('beyondmuon.research.v1', render(android=True))
 
-    def test_offline_only_launcher(self):
+    def test_local_first_launcher_with_only_internet(self):
         path = APP / 'AndroidManifest.xml'
         self.assertTrue(path.is_file(), 'missing package manifest')
         root = ET.parse(path).getroot()
         self.assertEqual(root.get('package'), 'org.beyondmuon.research')
-        self.assertFalse(any('permission' in n.tag for n in root.iter()))
+        self.assertEqual([(n.tag,n.get(A+'name')) for n in root.iter() if 'permission' in n.tag],
+                         [('uses-permission', 'android.permission.INTERNET')])
         sdk = root.find('uses-sdk')
         self.assertEqual((sdk.get(A+'minSdkVersion'), sdk.get(A+'targetSdkVersion')), ('26', '36'))
         app = root.find('application')
@@ -68,6 +69,23 @@ class AndroidTests(unittest.TestCase):
         self.assertIn("connect-src 'none'", app)
         self.assertNotIn('<script src=', app)
         self.assertNotIn('127.0.0.1:', app)
+        self.assertIn('联网查文献',app)
+        self.assertNotIn('bm:research:1',reader)
+
+    def test_native_research_is_origin_bound_and_secrets_are_not_web_fields(self):
+        host = (APP/'MainActivity.java').read_text('utf-8')
+        self.assertIn('createWebMessageChannel()',host)
+        self.assertIn('Uri.parse("https://appassets.androidplatform.net")',host)
+        self.assertNotIn('Uri.parse("*")',host)
+        native = '\n'.join(p.read_text('utf-8') for p in APP.glob('*.java'))
+        for item in ('AndroidKeyStore','AES/GCM/NoPadding','FLAG_SECURE','setInstanceFollowRedirects(false)',
+                     'https://api.crossref.org/works?', 'https://api.deepseek.com/chat/completions'):
+            self.assertIn(item, native)
+        for bad in ('addJavascriptInterface','setHostnameVerifier','setSSLSocketFactory','android.util.Log'):
+            self.assertNotIn(bad,native)
+        for src in APP.glob('*.js'):
+            for token in ('Authorization','Bearer ', 'type="password"', '.innerHTML=event.data'):
+                self.assertNotIn(token,src.read_text('utf-8'))
 
     def test_package_inspection_rejects_unknown_payloads(self):
         self.assertTrue((ROOT / 'scripts/android.py').is_file(), 'missing APK verifier')
