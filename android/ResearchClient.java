@@ -17,6 +17,7 @@ import javax.net.ssl.HttpsURLConnection;
 
 /** One cancellable request. Endpoints and the model are not supplied by the page. */
 final class ResearchClient {
+    static final String MODEL_NAME = "deepseek-flash";
     private static final String PAPERS = "https://api.crossref.org/works?rows=8&select=DOI,title,issued,container-title&query.bibliographic=";
     private static final String MODEL = "https://api.deepseek.com/chat/completions";
     private volatile HttpsURLConnection active;
@@ -114,7 +115,7 @@ final class ResearchClient {
                 +"选 1 到 3 条不同的原始编号，text 说明为何相关和一个待核实问题。next 给出一个可操作的核验步骤。每段不超过 140 字，正文不要写编号、链接或 DOI。";
         JSONArray messages = new JSONArray().put(new JSONObject().put("role","system").put("content",rules))
                 .put(new JSONObject().put("role","user").put("content",new JSONObject().put("query",query).put("sources",sources).toString()));
-        return new JSONObject().put("model","deepseek-v4-flash").put("messages",messages)
+        return new JSONObject().put("model",MODEL_NAME).put("messages",messages)
                 .put("thinking",new JSONObject().put("type","disabled")).put("stream",false)
                 .put("response_format",new JSONObject().put("type","json_object")).put("max_tokens",1200);
     }

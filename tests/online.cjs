@@ -51,7 +51,9 @@ async function test(){
     if(outcome!=='error'){
       await tap('[data-page=account]');await tap('[data-open-record="0"]');await p.waitForSelector('.net-report');
     }
-    await p.fill('#webQuery','new '+outcome);await tap('#webRun');const next=await wait('search');
+    await p.fill('#webQuery','new '+outcome);await tap('#webRun');
+    await p.waitForFunction(q=>window.sent.at(-1)?.query===q,'new '+outcome);
+    const next=await wait('search');
     if(outcome==='cancel'){await tap('#webCancel');await wait('cancel');}
     else await reply(next.id,outcome==='empty'?{type:'results',papers:[]}:{type:'error',message:'网络错误'});
     await p.waitForFunction(()=>!document.querySelector('#webRun').disabled);

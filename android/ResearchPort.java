@@ -22,7 +22,7 @@ final class ResearchPort extends WebMessagePort.WebMessageCallback {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private AlertDialog dialog;
     private ResearchClient active;
-    private int job, snapshot;
+    private int job, snapshot, confirming;
     private String topic;
     private JSONArray papers;
     private boolean closed;
@@ -57,13 +57,18 @@ final class ResearchPort extends WebMessagePort.WebMessageCallback {
             JSONObject in=new JSONObject(message.getData());
             String op=in.optString("op");int id=in.optInt("id",0);
             if ("status".equals(op)) { status();return; }
-            if ("cancel".equals(op)) { if (job==id) stop();return; }
+            if ("cancel".equals(op)) {
+                if (id>0 && confirming==id) { confirming=0;dialog.dismiss(); }
+                if (job==id) stop();
+                return;
+            }
             if (activity.isFinishing() || !activity.hasWindowFocus() || (dialog!=null && dialog.isShowing()) || active!=null) {
                 fail(id,"请回到应用，待当前操作结束后重试。");return;
             }
             if ("configure".equals(op)) { dialog=vault.configure(activity,this::status);return; }
             if (id<1) return;
             if ("search".equals(op)) {
+                papers=null;topic=null;snapshot=0;
                 String q=in.optString("query","").trim();
                 if (q.isEmpty() || q.length()>160 || q.matches("(?is).*(sk-[a-z0-9_-]{12,}|[\\p{Cntrl}]).*")) {
                     fail(id,"请检查检索词，不要输入密钥。");return;
@@ -75,12 +80,14 @@ final class ResearchPort extends WebMessagePort.WebMessageCallback {
                 }
                 if ("none".equals(vault.status())) { status();fail(id,"请先设置 DeepSeek 密钥。");return; }
                 boolean dark=!activity.getResources().getBoolean(R.bool.light);
+                confirming=id;
                 dialog=new AlertDialog.Builder(activity,dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
                         .setTitle("用 DeepSeek 生成报告？")
-                        .setMessage("检索词："+topic+"\n\n将发送检索词和本次 "+papers.length()+" 条题录的标题、年份、刊名。不发送笔记或其他记录。\n\n使用 deepseek-v4-flash，可能产生 API 费用。")
+                        .setMessage("检索词："+topic+"\n\n将发送检索词和本次 "+papers.length()+" 条题录的标题、年份、刊名。不发送笔记或其他记录。\n\n使用 "+ResearchClient.MODEL_NAME+"，可能产生 API 费用。")
                         .setNegativeButton("取消",(d,w)->fail(id,"未发送给模型。"))
                         .setOnCancelListener(d->fail(id,"未发送给模型。"))
-                        .setPositiveButton("确认生成",(d,w)->execute(id,topic,papers)).show();
+                        .setOnDismissListener(d->{if (confirming==id) confirming=0;})
+                        .setPositiveButton("确认生成",(d,w)->{if (confirming==id) execute(id,topic,papers);}).show();
             }
         } catch (JSONException ignored) { /* No executable messages outside the protocol. */ }
     }

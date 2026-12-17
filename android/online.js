@@ -26,7 +26,7 @@ function validOnline(data){
     report.leads.every(x=>x&&Number.isInteger(x.paper)&&x.paper>=1&&x.paper<=papers.length&&text(x.text,650)));
 }
 
-function createOnlineStudy({view,open,save,local,copyDialog,hasReport}){
+function createOnlineStudy({view,open,detach,save,local,copyDialog,hasReport}){
   const send=researchChannel.send;
   const presets=['matrix inverse square root','Muon Newton-Schulz','adaptive gradient methods'];
   let keyState='waiting',pending=null,serial=0,snapshot=null,draft=null,status='',failed=false;
@@ -69,6 +69,8 @@ function createOnlineStudy({view,open,save,local,copyDialog,hasReport}){
   new MutationObserver(sync).observe(view,{childList:true});
   function start(op,fields){
     if(pending)return;
+    // A new attempt must not inherit the last query's results or AI action.
+    if(op==='search'){snapshot=null;detach();show();}
     const id=++serial;
     if(!send({id,op,...fields})){info('安卓联网服务未就绪，请重新打开应用。',true);sync();return;}
     const timer=setTimeout(()=>{if(pending?.id===id){cancel();info('等待超时，请稍后重试。',true);sync();}},op==='search'?36000:180000);
