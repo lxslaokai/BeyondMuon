@@ -1,0 +1,91 @@
+/* The original workbench is also the study view. Only its outer chrome changes. */
+body.handheld{padding-bottom:calc(84px + env(safe-area-inset-bottom));scroll-padding-bottom:84px}
+.handheld :is(button,.button,select,.field){min-height:44px}
+.handheld :is(button,.button,select,input){touch-action:manipulation}
+.handheld :is(input:not([type=checkbox]),select){font-size:16px}
+.handheld main.wrap,.handheld main.wrap.draft,#mobileView,#mobileTop,#notice{max-width:680px;margin:auto;padding-inline:max(18px,env(safe-area-inset-left)) max(18px,env(safe-area-inset-right))}
+#mobileTop{display:flex;align-items:center;gap:9px;border-bottom:1px solid var(--line);padding-block:calc(7px + env(safe-area-inset-top)) 7px}
+#mobileTop .brand{font-size:18px;gap:8px}
+#mobileTop .brand svg{width:30px;height:30px;border-radius:7px}
+#mobileTop button{width:44px;color:var(--sub);margin-right:-9px}
+#connection{display:flex;align-items:center;gap:6px;margin-left:auto;color:var(--accent);font-size:12px}
+#connection:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor}
+#dock{position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:3;background:white;display:grid;width:min(100%,680px);grid-template-columns:repeat(5,minmax(0,1fr));border:0;border-top:1px solid var(--line);padding:4px 5px calc(4px + env(safe-area-inset-bottom));gap:0}
+#dock button{padding:6px 0;gap:4px;flex-direction:column;font-size:12px;line-height:1.4;color:var(--muted);min-height:57px}
+#dock svg{display:block;width:21px;height:21px}
+#dock [aria-current]{color:var(--accent);font-weight:650}
+#dock [aria-current] svg{stroke-width:2.25}
+#dock [aria-current]:after{content:'';position:absolute;top:-5px;background:var(--accent);height:3px;width:32px}
+#mobileView{overflow-wrap:anywhere}
+#mobileView .m-title{padding:22px 0 19px}
+#mobileView h1{font-size:23px}
+#mobileView .primary{font-size:14px;padding:8px 14px;gap:7px}
+#mobileView .primary svg{height:17px;width:17px}
+.m-head{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.m-head .link{gap:2px}
+.m-head .link svg{width:16px}
+.m-empty{padding:2px 0 10px}
+.m-row{width:100%;text-align:left;border:0;border-bottom:1px solid var(--line);border-radius:0;white-space:normal;justify-content:flex-start;gap:13px;padding:15px 0}
+.m-row span{display:grid;flex:1;min-width:0;gap:3px}
+.m-row b{font-size:15px;font-weight:600;overflow-wrap:anywhere}
+.m-row small{font-size:12px;color:var(--muted)}
+.m-row>svg:first-child{width:36px;height:36px;border-radius:7px;background:#edf3fc;color:#3965a2;padding:8px}
+.m-row[data-action=ideas]>svg:first-child,.m-row[data-action=settings]>svg:first-child{color:#95590d;background:#fff4de}
+.m-row[data-action=library]>svg:first-child,.m-row[data-action=replay]>svg:first-child{color:var(--accent);background:var(--tint)}
+.m-row>svg:last-child{color:#72818e;width:16px}
+.m-block{padding:20px 0;border-bottom:1px solid var(--line)}
+.m-block:last-child,.m-block .m-row:last-child{border:0;padding-bottom:4px}
+.m-block h2+p,.m-block h2+div:not(.m-head){margin-top:9px}
+.m-sub{margin:9px 0 17px}
+.m-values{display:grid;grid-template-columns:1fr 1fr;margin-top:15px;color:var(--sub);font-size:13px}
+.m-values>div+div{border-left:1px solid var(--line);padding-left:19px}
+.m-values b,.m-kpi b{display:block;color:var(--accent);font-size:29px;line-height:1.25;margin-bottom:4px}
+.m-values>div+div b{color:var(--ink)}
+.m-values small{font-size:17px;color:var(--muted);font-weight:500}
+.m-meter,.m-bar div{height:7px;background:#dae5f1;overflow:hidden;border-radius:3px;margin:16px 0 9px}
+.m-meter i,.m-bar i{display:block;height:100%;background:var(--accent)}
+.m-seg{margin-bottom:14px}
+.m-seg button{flex:1}
+.m-kpi{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 11px;margin-top:23px;font-size:13px}
+.m-kpi b{font-size:32px}
+.m-plot{margin:16px 0}
+.m-bar{display:grid;grid-template-columns:70px 1fr 87px;align-items:center;gap:8px;font-size:13px;padding:7px 0}
+.m-bar div{margin:0;height:10px;background:var(--soft)}
+.m-bar i{background:#8fa9c4}
+.m-bar:not(.best) b{color:var(--sub);font-weight:500}
+.m-bar b{text-align:right}
+.m-bar.best i{background:var(--accent)}.m-bar.best{color:var(--accent);font-weight:600}
+.m-scroll{overflow-x:auto;margin-bottom:12px}
+#catalog .filters{flex-wrap:wrap;margin-bottom:4px}
+#catalog .filters .field{flex-basis:100%}
+#catalog .filters select{flex:1;max-width:none;min-width:0}
+#catalog .filterbar{min-height:44px}
+#catalog .item summary{padding-block:8px}
+#catalog .item a{font-size:16px;line-height:1.6}
+.handheld .layout,.handheld main.draft{grid-template-columns:minmax(0,1fr)}
+.handheld .draft aside,.handheld .draft:has(#error:not([hidden])) aside{grid-column:1;grid-row:auto}
+.handheld aside{border:0;border-top:1px solid var(--line);padding:20px 0 0}
+.handheld .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.handheld .study #run,.handheld .study #download{min-width:44px}
+.handheld .draft #topicField{min-height:44px}
+.handheld .draft #analysisMode{min-width:0}
+.handheld #tabs{gap:10px;overflow-x:auto;justify-content:space-between}
+.handheld #tabs button{flex-shrink:0}
+.handheld .study:not(.replay) #search{min-width:0}
+.handheld #analysisMode span{max-width:100%}
+.handheld :focus{scroll-margin-bottom:90px}
+@media(max-width:1100px){#mobileOpen span{display:none}}
+@media(max-width:700px){.tools #mobileOpen{margin-left:0}.tools button{padding-inline:5px}}
+@media(max-width:580px){
+  .tools #mobileOpen{padding-inline:4px}.handheld .replay #run,.handheld #download{width:44px}
+  .handheld .draft #run{padding-inline:11px}.handheld .draft #analysisMode{padding-inline:4px}
+  .handheld .draft #topic::placeholder{font-size:13px}
+  .handheld .study:not(.replay):not(.draft .study) #topicField{grid-column:1/-1}
+}
+@media(max-width:375px){
+  .handheld main.wrap,.handheld main.wrap.draft,#mobileView,#mobileTop{padding-inline:12px}
+  #mobileView h1{font-size:21px}.m-values b{font-size:26px}.m-values>div+div{padding-left:12px}
+  .handheld #tabs{gap:6px}.handheld #tabs button{font-size:12px}
+  #mobileTop{gap:4px}#mobileTop .brand{font-size:17px}.handheld .draft #search{padding:10px}
+  .handheld .draft #analysisMode>svg:first-child{display:none}
+}
