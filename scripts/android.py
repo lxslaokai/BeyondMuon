@@ -49,12 +49,14 @@ def verify(apk, tools, java):
     if not all(re.search(rf'Verified using v{v} scheme .*: true', cert) for v in (2, 3)):
         raise ValueError('APK must verify with both v2 and v3')
     print(cert.strip())
-    info = run(tools / ('aapt'+EXE), 'dump', 'badging', apk)
-    for line in (f"package: name='{PACKAGE}' versionCode='700' versionName='7.0'", "sdkVersion:'26'",
+    # Legacy Windows aapt fails to open a full path containing Chinese characters.
+    aapt = tools / ('aapt2'+EXE)
+    info = run(aapt, 'dump', 'badging', apk)
+    for line in (f"package: name='{PACKAGE}' versionCode='700' versionName='7.0'", "minSdkVersion:'26'",
                  "targetSdkVersion:'36'", f"launchable-activity: name='{PACKAGE}.MainActivity'"):
         if line not in info:
             raise ValueError('missing metadata: '+line+'\n'+info)
-    permissions = run(tools / ('aapt'+EXE), 'dump', 'permissions', apk)
+    permissions = run(aapt, 'dump', 'permissions', apk)
     if 'permission' in permissions or 'uses-permission' in info or 'application-debuggable' in info:
         raise ValueError('unexpected manifest permissions or debugging enabled')
     print('PASS: zipalign 4; exact offline asset; manifest, classes, resources only')
