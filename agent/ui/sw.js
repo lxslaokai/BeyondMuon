@@ -1,6 +1,6 @@
 'use strict';
 // Install is the only cache writer. Never cache arbitrary responses from the running service.
-const prefix='beyondmuon-public-', version=prefix+'v6-2';
+const prefix='beyondmuon-public-', version=prefix+'v6.1-1';
 const files=['/','/style.css','/mobile.css','/icons.js','/app.js','/mobile.js',
   '/manifest.webmanifest','/icon-192.png','/icon-512.png','/sample.json','/v5.json'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
@@ -14,6 +14,14 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
   }
   await self.clients.claim();
 })()));
+self.addEventListener('message',event=>{
+  if(event.data!=='check-public-cache'||!event.ports[0])return;
+  event.waitUntil((async()=>{
+    const cache=await caches.open(version);
+    const paths=new Set((await cache.keys()).map(request=>request.url));
+    event.ports[0].postMessage(files.every(path=>paths.has(new URL(path,self.location.origin).href)));
+  })().catch(()=>event.ports[0].postMessage(false)));
+});
 self.addEventListener('fetch',event=>{
   const request=event.request, url=new URL(request.url);
   if(request.method!=='GET'||url.origin!==self.location.origin||url.search||!files.includes(url.pathname))return;

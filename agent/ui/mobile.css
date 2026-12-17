@@ -15,6 +15,11 @@ body.handheld{--surface:white;min-height:100vh;min-height:100dvh;background:var(
 #notice button{gap:3px;min-height:40px}
 #installStatus{display:flex;gap:9px;align-items:center;color:var(--sub);font-size:14px;margin:15px 0 6px}
 #installStatus svg{color:var(--accent)}
+#deviceCheck{padding-block:10px 16px}
+#deviceCheck dl{display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 16px;margin:8px 0 0;font-size:14px}
+#deviceCheck dt{color:var(--muted)}
+#deviceCheck dd{margin:0;text-align:right;font-weight:500}
+#deviceCheck .link{gap:6px}
 .handheld #notice:not([hidden])~main.replay #run,.handheld #notice:not([hidden])~main .replay #run{display:none}
 #dock{position:fixed;bottom:0;left:50%;transform:translateX(-50%);z-index:3;background:var(--surface);display:grid;width:min(100%,680px);grid-template-columns:repeat(5,minmax(0,1fr));border:0;border-top:1px solid var(--line);padding:4px 5px calc(4px + env(safe-area-inset-bottom));gap:0}
 #dock button{padding:6px 0;gap:4px;flex-direction:column;font-size:12px;line-height:1.4;color:var(--muted);min-height:57px;-webkit-tap-highlight-color:transparent}
