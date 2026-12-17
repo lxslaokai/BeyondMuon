@@ -18,3 +18,8 @@ runs/
 *.prof
 *.pstats
 .pytest_cache/
+*.p12
+*.jks
+*.keystore
+*.apk
+*.idsig

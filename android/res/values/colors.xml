@@ -1,0 +1,5 @@
+<resources>
+    <color name="surface">#ffffff</color>
+    <color name="brand">#066f62</color>
+    <bool name="light">true</bool>
+</resources>

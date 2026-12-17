@@ -1,0 +1,12 @@
+<resources>
+    <style name="BaseTheme" parent="@android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:isLightTheme">@bool/light</item>
+        <item name="android:windowBackground">@drawable/launch</item>
+        <item name="android:statusBarColor">@color/surface</item>
+        <item name="android:navigationBarColor">@color/surface</item>
+        <item name="android:windowLightStatusBar">@bool/light</item>
+        <item name="android:windowLightNavigationBar">@bool/light</item>
+        <item name="android:colorAccent">@color/brand</item>
+    </style>
+    <style name="AppTheme" parent="BaseTheme" />
+</resources>
