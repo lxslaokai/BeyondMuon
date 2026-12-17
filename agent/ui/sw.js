@@ -1,6 +1,6 @@
 'use strict';
 // Install is the only cache writer. Never cache arbitrary responses from the running service.
-const prefix='beyondmuon-public-', version=prefix+'v6.1-2';
+const prefix='beyondmuon-public-', version=prefix+'v6.1.1-1';
 const files=['/','/style.css','/mobile.css','/icons.js','/app.js','/mobile.js',
   '/manifest.webmanifest','/icon-192.png','/icon-512.png','/sample.json','/v5.json'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
