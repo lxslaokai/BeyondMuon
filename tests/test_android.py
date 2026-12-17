@@ -12,6 +12,23 @@ A = '{http://schemas.android.com/apk/res/android}'
 
 
 class AndroidTests(unittest.TestCase):
+    def test_inline_main_document_uses_webview_default_loader(self):
+        # WebViewClient also receives data: requests for loadDataWithBaseURL.
+        # A blanket synthetic response caused ERR_HTTP_RESPONSE_CODE_FAILURE on Android.
+        host = (APP / 'MainActivity.java').read_text('utf-8')
+        self.assertNotRegex(host, r'\bshouldInterceptRequest\s*\(',
+                            'The private inline document must use the default WebView loader')
+        self.assertIn('page.loadDataWithBaseURL(ORIGIN, html, "text/html", "UTF-8", ORIGIN)', host)
+        self.assertIn('setBlockNetworkLoads(true)', host)
+        self.assertIn("default-src 'none'", render(android=True))
+
+    def test_android_update_preserves_offline_origin_and_records(self):
+        root = ET.parse(APP / 'AndroidManifest.xml').getroot()
+        self.assertGreater(int(root.get(A+'versionCode')), 700)
+        self.assertEqual(root.get(A+'versionName'), '7.0.1')
+        self.assertIn('BeyondMuon V7.0.1', render(android=True))
+        self.assertIn('beyondmuon.research.v1', render(android=True))
+
     def test_offline_only_launcher(self):
         path = APP / 'AndroidManifest.xml'
         self.assertTrue(path.is_file(), 'missing package manifest')
