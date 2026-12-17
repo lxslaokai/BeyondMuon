@@ -47,12 +47,15 @@ async function test(){
   await tap('#webCopy');assert.match(await p.inputValue('#localCopy'),/10\.1234\/test/);await tap('#close');
   assert.ok(!(await p.evaluate(()=>JSON.stringify(window.sent))).includes('PRIVATE_NOTE'));
   console.log('PASS: synthetic port, explicit query, no notes/key transmitted, escaped paper and sourced report');
-  await p.reload();await p.waitForSelector('[data-open-record]');await tap('[data-open-record="0"]');
+  await p.reload();await tap('[data-page=account]');await p.waitForSelector('[data-open-record]');await tap('[data-open-record="0"]');
   await p.waitForSelector('.net-report');assert.match(await p.innerText('.net-report'),/回查原文/);
   await connect();await tap('[data-page=account]');await shot('account');
   assert.equal(await p.locator('[data-open-record]').count(),2);await tap('[data-open-record="1"]');
   assert.equal(await p.inputValue('#localNote'),'PRIVATE_NOTE');
-  await tap('[data-page=home]');await tap('#onlineNew');await p.fill('#webQuery','alpha');await tap('#webRun');
+  await tap('[data-page=home]');await tap('#onlineNew');await p.fill('#webQuery','matrix inverse square root');await tap('#webRun');
+  await p.waitForSelector('#replacePaper');await tap('#close');
+  assert.deepEqual(await p.evaluate(()=>window.sent.map(x=>x.op)),['status']);
+  await p.fill('#webQuery','alpha');await tap('#webRun');
   const first=await wait('search');await tap('#webCancel');await wait('cancel');await reply(first.id,{type:'results',papers});
   await p.fill('#webQuery','beta');await tap('#webRun');const second=await wait('search');
   await reply(second.id,{type:'error',message:'连接超时'});await p.getByText('连接超时',{exact:false}).first().waitFor();

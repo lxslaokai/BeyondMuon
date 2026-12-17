@@ -38,3 +38,36 @@
 .local-danger{color:#aa3729}
 @media(prefers-color-scheme:dark){.local-danger{color:#ff9c93}}
 @media(max-width:350px){.local-counts button{font-size:12px;gap:6px}.local-counts button+button{padding-left:12px}}
+.net-entry{display:flex;gap:12px;align-items:center;width:100%;white-space:normal;text-align:left;justify-content:flex-start;background:var(--tint);padding:12px 14px;color:var(--accent);border-radius:8px}
+.net-entry span{display:grid;gap:1px;flex:1;min-width:0}
+.net-entry b{font-size:16px;font-weight:650}
+.net-entry small{font-size:12px;color:var(--sub)}
+.net-entry>svg:first-child{width:25px;height:25px}
+.net-mode{margin:0 0 14px;display:grid;grid-template-columns:1fr 1fr;gap:4px;border-radius:8px;padding:3px;background:var(--soft)}
+.net-mode button{color:var(--muted);font-size:14px;padding:5px 3px;gap:6px}
+.net-mode button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 4px #1225281c;color:var(--accent);font-weight:650}
+.net-caption{font-size:12px;line-height:1.6;color:var(--muted);margin:8px 0 12px}
+.net-caption svg{width:15px;height:15px;margin-right:5px}
+#webRun{white-space:nowrap}
+#mobileView #webQuery{padding:0;min-width:0}
+.net-state{font-size:13px;color:var(--accent);margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.net-state:empty{display:none}
+.net-state.failed{color:var(--amber)}
+.net-action{width:100%;background:var(--tint);color:var(--accent);margin:10px 0 0;padding:11px 6px}
+.net-action svg{width:17px;height:17px}
+.net-subject{font-size:16px;font-weight:600;margin:16px 0 3px}
+.net-paper{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;padding:15px 0;border-top:1px solid var(--line);scroll-margin-top:10px}
+.net-paper>span{color:var(--muted);font-size:13px;padding-top:1px;font-variant-numeric:tabular-nums}
+.net-paper h3{font-size:15px;line-height:1.5;color:var(--ink);font-weight:600}
+.net-paper small{display:block;margin-top:6px;color:var(--muted);font-size:12px}
+.net-paper button{white-space:normal;text-align:left;overflow-wrap:anywhere;justify-content:flex-start;color:var(--accent);font-size:13px;padding:4px 0;gap:5px;min-width:0;max-width:100%}
+.net-paper button svg{width:14px;height:14px}
+.net-report{border-top:1px solid var(--line);padding:14px 0;margin-top:12px;line-height:1.75}
+.net-report p{font-size:14px;margin:6px 0 10px;color:var(--sub)}
+.net-report .link{white-space:normal;text-align:left;justify-content:flex-start;line-height:1.5;gap:5px;font-size:14px}
+.net-report h3{margin-top:12px}
+.net-key{margin:7px 0}
+.net-key.m-row>svg:first-child{background:var(--tint);color:var(--accent)}
+#connection[data-scope=online]{color:#32689d}
+@media(prefers-color-scheme:dark){#connection[data-scope=online]{color:#a1c8f4}}
+@media(max-width:350px){.net-entry{padding:10px;gap:9px}.net-mode button{font-size:13px}}
