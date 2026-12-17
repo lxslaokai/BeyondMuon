@@ -47,6 +47,19 @@ async function test(){
   await tap('#webCopy');assert.match(await p.inputValue('#localCopy'),/10\.1234\/test/);await tap('#close');
   assert.ok(!(await p.evaluate(()=>JSON.stringify(window.sent))).includes('PRIVATE_NOTE'));
   console.log('PASS: synthetic port, explicit query, no notes/key transmitted, escaped paper and sourced report');
+  for(const outcome of ['error','empty','cancel']){
+    if(outcome!=='error'){
+      await tap('[data-page=account]');await tap('[data-open-record="0"]');await p.waitForSelector('.net-report');
+    }
+    await p.fill('#webQuery','new '+outcome);await tap('#webRun');const next=await wait('search');
+    if(outcome==='cancel'){await tap('#webCancel');await wait('cancel');}
+    else await reply(next.id,outcome==='empty'?{type:'results',papers:[]}:{type:'error',message:'网络错误'});
+    await p.waitForFunction(()=>!document.querySelector('#webRun').disabled);
+    assert.equal(await p.locator('.net-paper,.net-report,#aiRun,#webCopy').count(),0,'stale results after '+outcome);
+    assert.equal(await p.inputValue('#webQuery'),'new '+outcome);
+    assert.equal(await p.evaluate(k=>JSON.parse(localStorage.getItem(k))[0].online.report.next,key),'回查原文');
+  }
+  console.log('PASS: new failed, empty and cancelled searches detach previous results without deleting saved reports');
   await p.reload();await tap('[data-page=account]');await p.waitForSelector('[data-open-record]');await tap('[data-open-record="0"]');
   await p.waitForSelector('.net-report');assert.match(await p.innerText('.net-report'),/回查原文/);
   await connect();await tap('[data-page=account]');await shot('account');

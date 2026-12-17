@@ -25,7 +25,9 @@ public final class ResearchProtocolTest {
         papers.getJSONObject(0).put("note","PRIVATE_NOTE").put("secret","PRIVATE_KEY_SENTINEL");
         JSONObject prompt=ResearchClient.prompt("matrix",papers);
         check(!prompt.toString().contains("PRIVATE_") && !prompt.toString().contains("10.1234"));
-        check(prompt.getJSONArray("messages").length()==2 && prompt.getString("model").equals("deepseek-v4-flash"));
+        check(prompt.getJSONArray("messages").length()==2 && prompt.getString("model").equals("deepseek-flash"));
+        check("json_object".equals(prompt.getJSONObject("response_format").getString("type")));
+        check("disabled".equals(prompt.getJSONObject("thinking").getString("type")) && !prompt.getBoolean("stream"));
         System.out.println("PASS: synthetic Crossref fields, DOI validation, deduplication, prompt whitelist");
         check(ResearchClient.verifiedReport(reply(1,"Read methods","stop"),1).getJSONArray("leads").length()==1);
         reject(reply(2,"Unknown source","stop"));reject(reply(0,"Zero","stop"));reject(reply(1.5,"Fraction","stop"));
