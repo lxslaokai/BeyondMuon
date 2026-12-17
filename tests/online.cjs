@@ -132,5 +132,31 @@ async function test(){
   await tap('#webCopy');assert.equal(await p.inputValue('#localCopy'),exported);
   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
   console.log('PASS: synthetic six-paper report, visible source targets 1/2/6, matching DOI list and identical offline Markdown preview after reload');
+
+  await tap('#close');await connect();await tap('[data-page=home]');await tap('#onlineNew');await reply(0,{type:'status',key:'saved'});
+  await tap('#importPdf');const pdf=await wait('pdf');assert.equal(pdf.snapshot,0);
+  const docs=[{title:'Document',kind:'pdf',venue:'共 2 页',year:'',parts:[{label:'第 2 页',text:'A short synthetic excerpt.'}]}];
+  await reply(pdf.id,{type:'results',papers:docs});await p.waitForSelector('#ref1');await tap('#addExcerpt');
+  await p.fill('#excerptTitle','Hand copy');await p.fill('#excerptPage','4');await p.fill('#excerptText','This is a manual excerpt.');await tap('#addManual');
+  const manual=await wait('manual');assert.equal(manual.snapshot,pdf.id);
+  docs.push({title:'Hand copy',kind:'manual',year:'',venue:'手动摘录',parts:[{label:'手录第 4 页',text:'This is a manual excerpt.'}]});
+  await reply(manual.id,{type:'results',papers:docs});await p.waitForSelector('#ref2');await tap('#aiRun');
+  const gen=await wait('report');assert.equal(gen.snapshot,manual.id);
+  const point={text:'核对两份摘录的实验条件。',refs:['1.1','2.1']};
+  const report={comparison:point,limitations:point,hypothesis:point,test:point,turns:[]};
+  await reply(gen.id,{type:'report',report});await p.waitForSelector('#followQuestion');
+  await p.locator('[data-cite="2.1"]').first().tap();await p.waitForSelector('#part2-1.is-focused');
+  await p.fill('#followQuestion','如何核对？');await tap('#askRun');const ask=await wait('ask');
+  assert.deepEqual(Object.keys(ask).sort(),['id','op','question','snapshot']);assert.equal(ask.snapshot,manual.id);
+  report.turns.push({...point,question:ask.question});await reply(ask.id,{type:'report',report});
+  await p.getByText('追问 1 · 如何核对？').waitFor();
+  assert.ok(await p.locator('.ev-point').last().evaluate(el=>el.getBoundingClientRect().top<document.querySelector('#dock').getBoundingClientRect().top),'new reply is offscreen');
+  await shot('follow');
+  for(const [width,height] of [[320,568],[780,360],[360,734]]){await p.setViewportSize({width,height});await fit();}
+  await tap('#webExport');const doc=await wait('export');assert.match(doc.text,/手录第 4 页/);assert.match(doc.text,/如何核对？/);
+  await reply(doc.id,{type:'saved'});await p.reload();await tap('[data-page=account]');await tap('[data-open-record="0"]');
+  await p.getByText('追问 1 · 如何核对？').waitFor();assert.equal(await p.locator('#askRun').count(),0);
+  await tap('#webCopy');assert.equal(await p.inputValue('#localCopy'),doc.text);assert.deepEqual(errors,[]);assert.deepEqual(external,[]);
+  console.log('PASS: PDF and manual evidence, two-source comparison, citation jump, bounded question payload, export and history');
 }
 test().catch(e=>{console.error(e);process.exitCode=1;}).finally(()=>browser?.close());

@@ -1,6 +1,7 @@
 package org.beyondmuon.research;
 
 import android.app.Activity;
+import android.content.Intent;
 import android.graphics.Insets;
 import android.os.Build;
 import android.os.Bundle;
@@ -112,6 +113,11 @@ public final class MainActivity extends Activity {
 
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() { back(); }
+
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(research!=null)research.picked(code,result==RESULT_OK&&data!=null?data.getData():null);
+    }
 
     @Override protected void onDestroy() {
         if (research != null) research.close();

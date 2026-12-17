@@ -73,5 +73,15 @@
 .net-credentials .link svg,.net-repair .link svg{width:16px;height:16px}
 .net-key.m-row>svg:first-child{background:var(--tint);color:var(--accent)}
 #connection[data-scope=online]{color:#32689d}
+.net-files{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.net-files .link{min-height:42px;gap:5px}
+.net-files .link svg{width:16px;height:16px}
+.net-files+.net-caption{margin-top:0}
+.net-subject,.net-paper h3,.net-paper small,.net-report{overflow-wrap:anywhere}
+.excerpt-form{display:grid;gap:10px}
+.excerpt-form input,.excerpt-form textarea{font:inherit;font-size:16px;padding:10px;color:var(--ink);background:var(--soft);border-radius:6px;border:1px solid var(--line);width:100%;min-width:0}
+.net-paper .ev-parts summary{min-height:42px}
+.net-paper .ev-piece p{font-size:14px}
+.net-report .ev-point p{margin-bottom:0}
 @media(prefers-color-scheme:dark){#connection[data-scope=online]{color:#a1c8f4}}
 @media(max-width:350px){.net-entry{padding:10px;gap:9px}.net-mode button{font-size:13px}}

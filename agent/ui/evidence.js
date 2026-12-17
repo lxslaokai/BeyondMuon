@@ -3,7 +3,7 @@
 const Evidence=(()=>{
   const labels={comparison:'方法与结果',limitations:'局限与证据缺口',hypothesis:'待验证假设',test:'对照实验与否证条件'};
   const refs=papers=>papers.flatMap((p,i)=>(p.parts||[]).map((part,j)=>({...part,id:`${i+1}.${j+1}`})));
-  const level=p=>p.kind==='pdf'?'PDF 摘录':p.kind==='course'?'课程记录':p.pmcid?'开放正文':p.parts?.length?'摘要':'仅题录';
+  const level=p=>p.kind==='pdf'?'PDF 摘录':p.kind==='manual'?'手动摘录':p.kind==='course'?'课程记录':p.pmcid?'开放正文':p.parts?.length?'摘要':'仅题录';
   const doiUrl=p=>'https://doi.org/'+p.doi.split('/').map(encodeURIComponent).join('/');
   function valid(papers,report){
     const ids=new Set(refs(papers).map(x=>x.id));

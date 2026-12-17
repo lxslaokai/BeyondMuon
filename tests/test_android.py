@@ -24,9 +24,9 @@ class AndroidTests(unittest.TestCase):
 
     def test_android_update_preserves_offline_origin_and_records(self):
         root = ET.parse(APP / 'AndroidManifest.xml').getroot()
-        self.assertEqual(int(root.get(A+'versionCode')), 711)
-        self.assertEqual(root.get(A+'versionName'), '7.1.1')
-        self.assertIn('BeyondMuon V7.1.1', render(android=True))
+        self.assertEqual(int(root.get(A+'versionCode')), 800)
+        self.assertEqual(root.get(A+'versionName'), '8.0')
+        self.assertIn('BeyondMuon V8.0', render(android=True))
         self.assertIn('beyondmuon.research.v1', render(android=True))
 
     def test_local_first_launcher_with_only_internet(self):
