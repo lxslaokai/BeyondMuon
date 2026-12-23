@@ -63,24 +63,22 @@ class LiveTests(unittest.TestCase):
 
 class ReplayTests(unittest.TestCase):
     @patch('socket.create_connection', side_effect=AssertionError('offline'))
-    def test_replay_tracks_coverage_and_observed_runs(self, unused):
+    def test_replay_is_self_contained_public_demo(self, unused):
         d = research.replay()
-        self.assertEqual((len(d['trace']), d['raw'], len(d['papers']), d['failures']), (10, 66, 59, 5))
+        self.assertEqual((d['mode'], d['coverage'], d['raw'], len(d['papers']), d['failures']),
+                         ('demo', 'DEMO', 2, 2, 0))
         self.assertEqual(d['patents'], [])
-        self.assertEqual(d['coverage'], 'INCOMPLETE')
-        self.assertEqual(d['winner'], 'AdamSOpen')
-        self.assertAlmostEqual(d['stats']['AdamSOpen']['test'], 3.71777, places=5)
-        self.assertEqual((d['fallback'], d['calls']), (3577, 4800))
-        self.assertEqual(len(d['ideas']), 3)
-        self.assertTrue(1.67e-15 < d['identity'] < 1.68e-15)
-        self.assertIn('Denman', d['summary'])
-        self.assertEqual(len(d['manual']), 3)
+        self.assertEqual(d['winner'], 'AdamS5')
+        self.assertEqual(d['stats']['AdamS5']['test'], 1.012)
+        self.assertEqual(len(d['ideas']), 2)
+        self.assertEqual(d['manual'], [])
+        self.assertEqual(d['keywords'], 'public research agent demo')
 
-    def test_margin_changes_eligibility_not_the_underlying_measurements(self):
+    def test_margin_changes_demo_selection_only(self):
         wide = research.replay(.12)
-        self.assertEqual(wide['winner'], 'AdamS5')
-        self.assertFalse(research.replay()['stats']['AdamS5']['accept'])
-        self.assertEqual(wide['stats']['AdamS5']['ms'], 7.42735)
-        for invalid in (-.1, 1.1, float('nan')):
+        self.assertEqual(wide['winner'], 'AdamSShort')
+        self.assertTrue(research.replay()['stats']['AdamS5']['accept'])
+        self.assertEqual(wide['stats']['AdamS5']['ms'], 8.0)
+        for invalid in (-.1, float('nan')):
             with self.assertRaises(ValueError):
                 research.replay(invalid)

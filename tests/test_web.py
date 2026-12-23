@@ -1,0 +1,191 @@
+from http.client import HTTPConnection
+import json
+import os
+from pathlib import Path
+import tempfile
+import threading
+import time
+import unittest
+from unittest.mock import Mock, patch
+
+from agent import vault, web
+
+
+class WebTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.storage = Path(temp.name) / 'model.dpapi'
+        mock = patch('agent.vault.current_user', side_effect=lambda: vault.Store(self.storage))
+        mock.start()
+        self.addCleanup(mock.stop)
+        self.srv = web.make_server(0)
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        threading.Thread(target=self.srv.serve_forever, args=(.02,), daemon=True).start()
+        self.root = f'http://127.0.0.1:{self.srv.server_port}'
+
+    def request(self, path, payload=None, **headers):
+        conn = HTTPConnection('127.0.0.1', self.srv.server_port, timeout=3)
+        body = None
+        if payload is not None:
+            body = json.dumps(payload).encode()
+            headers = {'Origin': self.root, 'Content-Type': 'application/json', **headers}
+        conn.request('GET' if body is None else 'POST', path, body, headers)
+        r = conn.getresponse()
+        data = r.read().decode('utf-8-sig')
+        conn.close()
+        if r.headers.get_content_type() == 'application/json':
+            data = json.loads(data)
+        return r.status, data
+
+    def test_loopback_host_origin_and_static_allowlist(self):
+        self.assertEqual(self.srv.server_address[0], '127.0.0.1')
+        self.assertEqual(self.request('/api/jobs', {}, Origin='https://test.invalid')[0], 403)
+        self.assertEqual(self.request('/api/demo', Host='evil.test')[0], 403)
+        self.assertEqual(self.request('/../.git/config')[0], 404)
+        self.assertEqual(self.request('/api/demo?margin=nan')[0], 400)
+        self.assertEqual(self.request('/api/jobs', {'topic': 'http://example.org'})[0], 400)
+        self.assertEqual(self.request('/api/jobs', {'topic': 'Graph', 'model': {'enabled': True, 'endpoint': 'https://other.example/v1'}})[0], 400)
+
+    def test_browser_can_disconnect_during_a_response(self):
+        handler = web.Handler.__new__(web.Handler)
+        handler.request_version = 'HTTP/1.1'
+        handler.requestline = 'GET /api/health HTTP/1.1'
+        handler.command = 'GET'
+        handler.wfile = Mock()
+        handler.wfile.write.side_effect = [None, ConnectionAbortedError()]
+        handler.reply(200, {'app':'BeyondMuon'})
+        self.assertTrue(handler.close_connection)
+
+    def test_demo_export_follows_threshold(self):
+        code, demo = self.request('/api/demo?margin=0.12')
+        self.assertEqual((code, demo['winner']), (200, 'AdamSShort'))
+        self.assertIn('0.12', self.request('/api/demo/report?margin=0.12')[1])
+
+    def test_public_snapshots_do_not_depend_on_a_job_or_profile(self):
+        with patch.object(self.srv.jobs.settings, 'public', side_effect=AssertionError), \
+                patch.object(self.srv.jobs, 'history', side_effect=AssertionError):
+            sample = self.request('/sample.json')
+            demo = self.request('/api/demo')
+            self.assertEqual(sample[0], demo[0])
+            sample[1].pop('utc', None)
+            demo[1].pop('utc', None)
+            self.assertEqual(sample, demo)
+            code, lab = self.request('/v5.json')
+        self.assertEqual(code, 200)
+        self.assertEqual(lab, web.research.public_lab())
+        self.assertEqual(self.request('/evidence/v5/training.csv')[0], 404)
+        self.assertEqual(self.request('/sample.json', {})[0], 404)
+
+    def test_settings_write_requires_same_origin_and_explicit_save(self):
+        for path in ('/api/settings/save', '/api/settings/clear'):
+            self.assertEqual(self.request(path, {}, Origin='https://another.test')[0], 403)
+            self.assertEqual(self.request(path)[0], 404)
+        self.assertEqual(self.request('/api/settings/save', {'model': {}})[0], 400)
+        self.assertFalse(self.storage.exists())
+
+    @unittest.skipUnless(os.name == 'nt', 'requires Windows DPAPI')
+    def test_profile_never_returns_a_key_or_sends_it_to_another_endpoint(self):
+        key = 'unique-local-test-key'
+        data = dict(enabled=True, name='mock', key=key, endpoint='https://unit.test/chat')
+        code, info = self.request('/api/settings/save', {'model': data})
+        self.assertEqual(code, 200)
+        self.assertNotIn(key, str(info))
+        self.assertEqual(self.request('/api/settings')[1], info)
+        saved = info['saved']
+        bad = dict(saved, endpoint='https://unit.test/other')
+        self.assertEqual(self.request('/api/jobs', dict(topic='abc', model=bad))[0], 400)
+        with patch('agent.sources.search', return_value=[]), patch('agent.adviser.propose', return_value=[]) as model:
+            code, job = self.request('/api/jobs', dict(topic='graphs', model=saved))
+            self.assertEqual(code, 202)
+            path = '/api/jobs/' + job['id']
+            for _ in range(100):
+                state = self.request(path)[1]
+                if state['status'] != 'running':
+                    break
+                time.sleep(.02)
+            self.assertEqual(state['status'], 'done')
+            self.assertEqual(model.call_args.args[0].key, key)
+            for url in ('/api/jobs', path, path + '/report'):
+                self.assertNotIn(key, str(self.request(url)))
+        self.assertIsNone(self.request('/api/settings/clear', {})[1]['saved'])
+        self.assertEqual(self.request('/api/jobs', dict(topic='abc', model=saved))[0], 400)
+        self.assertFalse(self.storage.exists())
+
+    def test_identify_only_the_same_installation(self):
+        self.assertTrue(web.same_instance(self.srv.server_port))
+        with patch('agent.web.make_server', side_effect=OSError()):
+            srv, port = web.locate(self.srv.server_port)
+            self.assertIsNone(srv)
+            self.assertEqual(port, self.srv.server_port)
+
+    def test_an_unrelated_listener_does_not_block_launch(self):
+        with patch('agent.web.same_instance', return_value=False):
+            srv, port = web.locate(self.srv.server_port)
+            self.addCleanup(srv.server_close)
+            self.assertNotEqual(self.srv.server_port, port)
+            self.assertEqual(srv.server_address[0], '127.0.0.1')
+
+    def test_companion_has_no_desktop_authority_or_stored_key(self):
+        desktop = self.srv
+        with patch('agent.vault.current_user', side_effect=AssertionError('desktop vault accessed')):
+            self.srv = web.make_server(0, companion=True)
+        self.addCleanup(self.srv.server_close)
+        self.addCleanup(self.srv.shutdown)
+        threading.Thread(target=self.srv.serve_forever, args=(.02,), daemon=True).start()
+        self.root = f'http://127.0.0.1:{self.srv.server_port}'
+        self.assertEqual(self.srv.server_address[0], '127.0.0.1')
+        self.assertFalse(web.same_instance(self.srv.server_port))
+        self.assertTrue(web.same_instance(self.srv.server_port, companion=True))
+        self.assertFalse(web.same_instance(desktop.server_port, companion=True))
+        self.assertIs(self.request('/api/health')[1]['companion'], True)
+        self.assertEqual(self.request('/api/settings')[0], 403)
+        for path in ('/api/settings/save', '/api/settings/clear', '/api/exit'):
+            self.assertEqual(self.request(path, {})[0], 403)
+        job = {'topic':'companion graph'}
+        self.assertEqual(self.request('/api/jobs', job, Origin='http://other.invalid')[0], 403)
+        self.assertEqual(self.request('/api/jobs', dict(job, model={'enabled':True}))[0], 403)
+        with patch('agent.sources.search', return_value=[]), patch('agent.adviser.propose') as model:
+            code, study = self.request('/api/jobs', job)
+            self.assertEqual(code, 202)
+            path = '/api/jobs/' + study['id']
+            for _ in range(100):
+                if self.request(path)[1]['status'] != 'running':
+                    break
+                time.sleep(.02)
+            self.assertIn('companion graph', self.request(path + '/report')[1])
+            model.assert_not_called()
+        self.assertEqual(desktop.jobs.history(), [])
+
+    def test_history_result_and_report(self):
+        with patch('agent.sources.search', return_value=[]):
+            code, job = self.request('/api/jobs', {'topic': 'algebraic graphs'})
+            self.assertEqual(code, 202)
+            path = '/api/jobs/' + job['id']
+            for _ in range(100):
+                state = self.request(path)[1]
+                if state['status'] != 'running':
+                    break
+                time.sleep(.02)
+            self.assertEqual(state['result']['coverage'], 'EMPTY')
+            self.assertIn('algebraic graphs', self.request(path + '/report')[1])
+            self.assertEqual(self.request('/api/jobs')[1][0]['id'], job['id'])
+
+    def test_busy_and_cancel_are_not_reportable_results(self):
+        started = threading.Event()
+        release = threading.Event()
+
+        def wait(*args):
+            started.set()
+            release.wait(3)
+            return []
+
+        with patch('agent.sources.search', side_effect=wait):
+            _, job = self.request('/api/jobs', {'topic': 'vision'})
+            path = '/api/jobs/' + job['id']
+            self.assertTrue(started.wait(1))
+            self.assertEqual(self.request('/api/jobs', {'topic': 'other'})[0], 409)
+            self.assertEqual(self.request(path + '/cancel', {})[1]['status'], 'cancelled')
+            release.set()
+            self.assertEqual(self.request(path + '/report')[0], 409)

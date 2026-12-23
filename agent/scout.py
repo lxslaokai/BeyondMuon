@@ -13,12 +13,12 @@ from xml.etree import ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 FEATURES = {
-    'root': r'fourth.root|quarter.power|inverse.+root|matrix roots?|四次根|四次方根|逆平方根',
-    'pair': r'coupled|simultaneous|dual.root|paired|耦合|双根|同时计算',
-    'init': r'initializ|initialis|starting (?:point|value|pair)|warm.start|初始化|初值',
-    'ns': r'newton.{0,3}schul[tz]|牛顿.{0,3}舒尔茨',
-    'optim': r'\bmuon\b|precondition|gradient|optimi[sz]er|梯度|预处理|优化器',
-    'guard': r'residual|fall.?back|残差|回退',
+    'method': r'algorithm|method|approach|方法|算法|方案',
+    'initialization': r'initializ|initialis|starting point|warm.start|初始化|初值',
+    'evidence': r'evidence|citation|source|provenance|证据|引用|来源|溯源',
+    'evaluation': r'benchmark|evaluation|ablation|comparison|评测|基准|消融|对比',
+    'stability': r'residual|robust|failure|fallback|error|稳定|残差|失败|回退|误差',
+    'application': r'application|system|workflow|tool|应用|系统|流程|工具',
 }
 
 
@@ -77,11 +77,11 @@ def safe_plan(plan):
 
 def choose(rows):
     covered = set().union(*(r['features'] for r in rows))
-    if 'root' not in covered:
-        return ('crossref', 'matrix inverse fourth root Newton Schulz iterations')
-    if 'init' not in covered:
-        return ('crossref', 'initial guesses for computing matrix square root inverse coupled Newton iterations')
-    return ('patents', '"matrix" "inverse square root" "initialization" "neural network"')
+    if 'method' not in covered:
+        return ('crossref', 'reproducible research methods literature review')
+    if 'evidence' not in covered:
+        return ('crossref', 'citation provenance evidence tracking research')
+    return ('patents', '"research workflow" "evidence tracking"')
 
 
 def model_step(rows, idea):
@@ -114,7 +114,8 @@ def merge(records):
             row[field] = sorted(set(row[field]).union(values))
     for row in unique.values():
         f = set(row['features'])
-        row['score'] = len(f) + 2*len(f & {'root','init','pair'}) + int('ns' in f and 'optim' in f)
+        row['score'] = len(f) + 2*len(f & {'method','evidence','evaluation'})
+        row['score'] += int('stability' in f and 'application' in f)
     return sorted(unique.values(), key=lambda r:(-r['score'],r['title']))
 
 
@@ -123,7 +124,7 @@ def assess(rows, failures):
         return 'INCOMPLETE'
     if not rows:
         return 'EMPTY'
-    if any({'root','init','pair'} <= set(r['features']) for r in rows):
+    if any({'method','evidence','evaluation'} <= set(r['features']) for r in rows):
         return 'REVIEW'
     return 'NO_EXACT_SIGNAL'
 
@@ -155,11 +156,11 @@ def research(idea, llm=False, topic=None):
         call('crossref',topic,'自定义主题')
         call('arxiv','all:"' + topic + '"','同义源复查')
     else:
-        call('arxiv','ti:muon AND (all:"Newton-Schulz" OR all:"spectral")','确定 Muon 邻近工作')
-        call('crossref','coupled Newton Schulz matrix square root inverse','跨领域数值方法')
-        call('arxiv','all:"inverse fourth root" AND (all:matrix OR all:optimizer)','检验四次逆根是否已有')
-        call('patents','"Newton-Schulz" "matrix" "neural network"','查已公开专利')
-        call('patents','"矩阵" "逆平方根" "神经网络"','补中文关键词')
+        call('arxiv','research agent literature review evidence','检索研究工作流')
+        call('crossref','reproducible literature review source verification','跨库核对方法')
+        call('arxiv','citation provenance document analysis','检索证据溯源')
+        call('patents','"research workflow" "source verification"','查公开工作流专利')
+        call('patents','"literature review" "evidence tracking"','补充公开关键词')
     current = merge(records)
     why = '按特征缺口追加检索'
     if llm:
@@ -173,16 +174,16 @@ def research(idea, llm=False, topic=None):
         tool, query = choose(current)
     call(tool, query, why)
     if not topic:
-        call('crossref','coupled matrix iterations principal fourth root scaled initial guess','反查二阶段初始对')
-        call('arxiv','all:"Newton-Schulz" AND (all:"warm start" OR all:initialization) AND all:optimizer','核查是否只是热启动')
-        call('patents','"fourth root" "preconditioner" "gradient"','筛查四次根预处理器')
+        call('crossref','research evidence source traceability workflow','反查证据链')
+        call('arxiv','all:"literature review" AND (all:"source verification" OR all:provenance)','核查来源核验')
+        call('patents','"document analysis" "citation provenance"','筛查证据流程专利')
     else:
         call('patents',topic,'自定义专利检索')
     status = assess(merge(records), sum(bool(t['error']) for t in trace))
     if status == 'REVIEW':
         call('crossref',idea[:180],'三组信号共现，追加反证查询')
     elif status in ('EMPTY','INCOMPLETE'):
-        call('crossref',topic or 'matrix square root iterative algorithms','来源为空或失败，扩大查询')
+        call('crossref',topic or 'research agent literature workflow','来源为空或失败，扩大查询')
     return dict(utc=datetime.now(timezone.utc).isoformat(), idea=idea, trace=trace, records=records)
 
 
@@ -192,14 +193,14 @@ def report(data, out):
     status = assess(rows,failures)
     lines = ['# 相关工作检索记录','',data['utc'], '', '候选假设：'+html.escape(data['idea']), '',
              f"{len(data['trace'])} 次查询，{len(data['records'])} 条返回，按题名合并后 {len(rows)} 条。失败 {failures} 次，状态 `{status}`。",
-             '', '信号来自题名和可取得的摘要或片段。root 指矩阵根，pair 指耦合，init 指初值，ns 指 Newton–Schulz，optim 指优化，guard 指保护机制。前三项各加 2 分，所有信号各计 1 分，ns 和 optim 同现再加 1 分。仅供排查，不判定专利性。', '', '## 行动记录','']
+             '', '信号来自题名和可取得的摘要或片段。method 指方法，initialization 指初始化，evidence 指证据溯源，evaluation 指评测，stability 指稳定性，application 指应用场景。核心信号加权，仅供排查，不判定专利性。', '', '## 行动记录','']
     for t in data['trace']:
         lines.append(f"- {t['id']} {t['source']} · {t['reason']}：`{t['query']}` → {t['count']} 条 {t['error'] or ''}".rstrip())
     lines += ['', '## 优先检查','']
     for r in rows:
         title = html.escape(r['title']).replace('[','(').replace(']',')')
         lines.append(f"- {r['score']} 分 [{title}]({r['url']}) · {r['year']} · {','.join(r['hits'])} · {', '.join(r['features']) or '无信号'}")
-    lines += ['', '## 下一步', '', '先检查同时命中 root、pair、init 的记录，再查看独立权利要求及引用网络。若初始对已有公开，放弃宽泛主张，改测残差门控与有限步误差。缺数时重试，不能用零命中证明首创。']
+    lines += ['', '## 下一步', '', '先打开同时命中方法、证据和评测信号的原文，再核对具体段落、引用网络和适用条件。题名未命中不能证明首创，缺数时重试并保留失败记录。']
     out.write_text('\n'.join(lines)+'\n',encoding='utf-8')
     print(f"Queries={len(data['trace'])} raw={len(data['records'])} unique={len(rows)} failed={failures} status={status}")
     for r in rows[:5]:
@@ -212,7 +213,7 @@ def main():
     ap.add_argument('--online', action='store_true')
     ap.add_argument('--llm', action='store_true', help='one restricted tool decision; requires --online')
     ap.add_argument('--topic', help='custom short keywords for live search')
-    ap.add_argument('--idea',default='Reuse the coupled square root and inverse root as a balanced affine initial pair for inverse fourth roots with a residual gate')
+    ap.add_argument('--idea',default='Build a reproducible literature workflow that links source verification, evidence tracking and falsifiable review questions')
     ap.add_argument('--out',type=Path,default=Path('runs/scout'))
     ap.add_argument('--snapshot',type=Path,default=HERE/'snapshot.json')
     a = ap.parse_args()

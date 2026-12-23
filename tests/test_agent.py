@@ -16,10 +16,10 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(len(merged[0]['sources']), 2)
 
     def test_close_title_forces_manual_review(self):
-        self.assertEqual(assess([{'features': ['root', 'pair', 'init']}], 0), 'REVIEW')
+        self.assertEqual(assess([{'features': ['method', 'evidence', 'evaluation']}], 0), 'REVIEW')
 
     def test_observation_changes_next_tool(self):
-        self.assertNotEqual(choose([]), choose([{'features':['root','init']}]))
+        self.assertNotEqual(choose([]), choose([{'features':['method','evidence']}]))
 
     def test_model_cannot_introduce_a_tool(self):
         self.assertFalse(safe_plan({'action':'shell','query':'dir'}))
