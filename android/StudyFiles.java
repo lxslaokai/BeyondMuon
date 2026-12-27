@@ -34,7 +34,9 @@ final class StudyFiles {
             try(ParcelFileDescriptor fd=ParcelFileDescriptor.open(cache,ParcelFileDescriptor.MODE_READ_ONLY);
                 PdfRenderer pdf=new PdfRenderer(fd)){
                 JSONArray parts=new JSONArray();
-                for(int i=0;i<Math.min(24,pdf.getPageCount())&&parts.length()<8;i++){
+                int samples=Math.min(8,pdf.getPageCount());
+                for(int j=0;j<samples;j++){
+                    int i=(int)Math.round(j*(pdf.getPageCount()-1.0)/Math.max(1,samples-1));
                     try(PdfRenderer.Page page=pdf.openPage(i)){
                         StringBuilder chunk=new StringBuilder();
                         for(PdfPageTextContent block:page.getTextContents()){
@@ -45,9 +47,9 @@ final class StudyFiles {
                         if(text.length()>=12)parts.put(Reading.piece("第 "+(i+1)+" 页",text));
                     }
                 }
-                if(parts.length()==0)throw new ResearchClient.Failure("前 24 页未提取到文字。扫描件请先做 OCR 或手动摘录。");
+                if(parts.length()==0)throw new ResearchClient.Failure("抽取页没有可用文字。扫描件请先做 OCR 或手动摘录。");
                 String title="本机 PDF "+number+" · "+Reading.trim(parts.getJSONObject(0).getString("text"),58);
-                return new JSONObject().put("title",title).put("kind","pdf").put("year","").put("venue","共 "+pdf.getPageCount()+" 页")
+                return new JSONObject().put("title",title).put("kind","pdf").put("year","").put("venue","跨页摘录 "+parts.length()+" / "+pdf.getPageCount()+" 页")
                         .put("pages",pdf.getPageCount()).put("parts",parts);
             }
         }finally{cache.delete();}

@@ -19,6 +19,7 @@ def render(*, android=False):
     if android:
         css += '\n' + (UI / 'reading.css').read_text('utf-8')
         scripts.append(UI / 'evidence.js')
+        scripts.extend([UI / 'lens.js', UI / 'lens-ui.js'])
         css += '\n' + (ROOT / 'android/study.css').read_text('utf-8')
         scripts.append(ROOT / 'android/online.js')
         scripts.append(ROOT / 'android/study.js')

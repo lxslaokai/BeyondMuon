@@ -103,6 +103,7 @@ function createOnlineStudy({view,open,detach,save,local,copyDialog,hasReport}){
     const payload=fresh?{papers:data.papers}:['report','ask'].includes(request.op)&&data.type==='report'&&data.report&&old?
       {...old.online,report:data.report}:null;
     if(!validOnline(payload)){info('收到的题录或引用不完整，未保存。',true);sync();return;}
+    if(fresh&&old&&request.op!=='search')Lens.inherit(old.online.papers,payload.papers,false);
     if(fresh)snapshot=data.id;
     const ok=save(request.op==='search'?request.query:old?.query||payload.papers[0].title.slice(0,160),payload);
     info(ok?(fresh?'资料已保存到本机':'阅读报告已保存到本机'):'无法保存，请先复制本次结果。',!ok);
@@ -118,7 +119,7 @@ function createOnlineStudy({view,open,detach,save,local,copyDialog,hasReport}){
       lines.push('','## AI 阅读建议（DeepSeek）',...report.leads.map(x=>`- [${x.paper}] ${x.text}`),'','下一步：'+report.next);
     }
     lines.push('','## 来源',...papers.map((p,i)=>`[${i+1}] ${[p.title,p.venue,p.year].filter(Boolean).join(' · ')}\n${doiUrl(p)}`));
-    return lines.join('\n');
+    return lines.join('\n')+'\n'+Lens.markdown(papers,Evidence.md).join('\n');
   }
   function results(record){
     const {papers,report}=record.online;
@@ -131,7 +132,7 @@ function createOnlineStudy({view,open,detach,save,local,copyDialog,hasReport}){
       report?`<section class="net-report"><h2>AI 阅读建议</h2><div class="net-caption">DeepSeek · 仅依据题录，未读全文</div>
         ${report.leads.map(x=>`<button class="link" data-source="${x.paper}">${ico('BookOpen')}来源 [${x.paper}]</button><p>${esc(x.text)}</p>`).join('')}
         <h3>下一步核验</h3><p>${esc(report.next)}</p></section>`:''}
-      <div class="m-head local-topline"><h2>文献来源</h2></div>
+      <div id="lens"></div><div class="m-head local-topline"><h2>文献来源</h2></div>
       ${papers.map((p,i)=>`<article class="net-paper" id="ref${i+1}"><span>${String(i+1).padStart(2,'0')}</span>
         <div><h3>${esc(p.title)}</h3><small>${esc([p.year,p.venue].filter(Boolean).join(' · '))}</small>
         ${p.doi?`<button data-doi="${i}" title="查看和复制 DOI 地址">${ico('ArrowUpRight')}<span>${esc(p.doi)}</span></button>`:''}
@@ -148,6 +149,7 @@ function createOnlineStudy({view,open,detach,save,local,copyDialog,hasReport}){
       <div id="webState" class="net-state" role="status"></div>
       ${record?results(record):`<div class="local-presets"><h2>检索示例</h2>${presets.map((s,i)=>`<button data-preset="${i}">${s}${ico('ArrowRight')}</button>`).join('')}</div>`}
       ${settings()}`;
+    if(record)mountLens($('#lens'),record.online.papers);
     const input=$('#webQuery');input.value=draft??(record?.online.papers[0]?.kind?'':record?.query??'');
     input.oninput=()=>{draft=input.value;};
     $('#webForm').onsubmit=e=>{
@@ -189,11 +191,15 @@ function createOnlineStudy({view,open,detach,save,local,copyDialog,hasReport}){
     }else if(b.id==='aiRun'&&snapshot)start('report',{snapshot});
     if(b.id==='webCancel'){cancel();sync();}
     if(b.id==='webCopy')copyDialog('研究记录 · Markdown',markdown(open()));
-    if(b.id==='webExport')start('export',{text:markdown(open())});
+    if(b.id==='webExport'){
+      const text=markdown(open());
+      if(text.length>180000||JSON.stringify(text).length>239900)copyDialog('超出文件接口上限 · 复制完整报告',text);
+      else start('export',{text});
+    }
     if(b.id==='importPdf')changeSources(()=>start('pdf',{snapshot:snapshot||0}));
     if(b.id==='addExcerpt')changeSources(manual);
     if(b.dataset.openPmc)changeSources(()=>start('open',{snapshot,paper:Number(b.dataset.openPmc)}));
-    if(b.dataset.cite)Evidence.focus(b.dataset.cite);
+    if(b.dataset.cite)Evidence.focus(b.dataset.cite,b.dataset.quote);
     if(b.id==='askRun'&&snapshot){
       const question=$('#followQuestion').value.trim();
       if(!question){$('#followQuestion').focus();return;}

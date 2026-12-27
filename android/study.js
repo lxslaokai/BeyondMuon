@@ -71,6 +71,7 @@ function createLocalStudy({view,sample,lab,row,navigate,deviceCheck}){
     if(!papers.length&&!comparisons.length)lines.push('本地未命中，不代表没有先例。');
     copyDialog('研究记录 · Markdown',lines.join('\n'));
   }
+  Cases.copy=copyDialog;
   function historyRows(all){
     if(blocked)return '<p class="local-blank local-warn">历史不可读，已暂停写入。</p>';
     if(!records.length)return '<p class="local-blank tiny">暂无研究记录</p>';
@@ -96,7 +97,8 @@ function createLocalStudy({view,sample,lab,row,navigate,deviceCheck}){
   function account(){
     view.innerHTML=`<div class="m-title local-title"><h1>我的研究</h1><button class="link local-danger" id="clearRecords" ${records.length||blocked?'':'disabled'}>清空记录</button></div>
       <p class="tiny">本机保存 ${records.length} / ${limit} 条 · 超出后移除最早记录</p>
-      ${historyRows(true)}${net.settings()}${deviceCheck()}<p class="tiny m-sub">BeyondMuon V8.0 · 卸载后本机记录将丢失</p>`;
+      <button id="caseLibrary" class="link">${ico('LibraryBig')}创新档案</button>
+      ${historyRows(true)}${net.settings()}${deviceCheck()}<p class="tiny m-sub">BeyondMuon V9.3 · 卸载后本机记录将丢失</p>`;
     $('#checkService').textContent='本机优先 · 按次联网';
   }
   let onlineMode=false;
@@ -168,7 +170,7 @@ function createLocalStudy({view,sample,lab,row,navigate,deviceCheck}){
   }
   function remove(index){
     const all=index===undefined;
-    confirmAction(all?'清空全部研究记录？':'删除这条研究？',all?'本机研究和笔记将一并移除，无法撤销。':records[index].query,'确认删除',()=>{
+    confirmAction(all?'清空全部研究记录？':'删除这条研究？',all?'本机研究和笔记将一并移除，无法撤销。独立的创新档案保留。':records[index].query,'确认删除',()=>{
       try{
         const removed=all||records[index]===current;
         if(all){localStorage.removeItem(key);records=[];blocked=false;}
@@ -188,6 +190,7 @@ function createLocalStudy({view,sample,lab,row,navigate,deviceCheck}){
     });
     if(b.hasAttribute('data-example')){draft=examples[b.dataset.example];$('#localQuery').value=draft;$('#localQuery').focus();}
     if(b.id==='clearRecords')remove();
+    if(b.id==='caseLibrary')Cases.open();
     if(b.hasAttribute('data-remove-record'))remove(Number(b.dataset.removeRecord));
   });
   return {show:route=>({home,account,study})[route]()};
