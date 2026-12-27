@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BeyondMuon · 研究工作台</title>
+  <meta name="theme-color" content="#066f62">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="mobile.css">
+  <link rel="stylesheet" href="reading.css">
+  <script src="icons.js" defer></script>
+  <script src="app.js" defer></script>
+  <script src="evidence.js" defer></script>
+  <script src="desk.js" defer></script>
+  <script src="mobile.js" defer></script>
+</head>
+<body>
+  <header><div class="wrap top">
+    <div class="brand"><i data-icon="Orbit"></i>BeyondMuon</div><span class="subbrand">研究工作台</span>
+    <div class="switch" role="group" aria-label="研究模式">
+      <button id="demo" aria-pressed="true"><i data-icon="Database"></i>离线演示</button>
+      <button id="live" aria-pressed="false"><i data-icon="Globe2"></i>联网研究</button>
+      <button id="deep" aria-pressed="false" hidden><i data-icon="BookOpen"></i>深度阅读</button>
+    </div>
+    <div class="tools">
+      <button id="mobileOpen" title="手机视图与 公开演示" aria-label="手机视图"><i data-icon="Smartphone"></i><span>手机视图</span></button>
+      <button id="history" title="任务历史" aria-label="任务历史"><i data-icon="History"></i><span>任务历史</span></button>
+      <button id="settings" title="模型设置" aria-label="模型设置"><i data-icon="Settings2"></i><span>模型设置</span></button>
+      <button id="exit" title="关闭本机服务" aria-label="关闭本机服务"><i data-icon="Power"></i></button>
+    </div>
+  </div></header>
+  <div id="mobileTop" hidden>
+    <div class="brand"><i data-icon="Orbit"></i>BeyondMuon</div>
+    <span id="connection" class="tiny" role="status"></span>
+    <button id="desktopOpen" aria-label="桌面视图" title="桌面视图"><i data-icon="Monitor"></i></button>
+  </div>
+  <div id="notice" class="wrap" role="status" hidden><span><i data-icon="WifiOff"></i> 服务未连接，仅可阅读课程资料</span><button id="reconnect" class="link"><i data-icon="RotateCcw"></i>重新连接</button></div>
+  <section id="mobileView" aria-label="随身研究台" hidden></section>
+  <main class="wrap">
+    <div id="error" role="alert" hidden></div>
+    <div class="study replay">
+      <form id="search">
+        <div class="field" id="topicField" hidden><i data-icon="Search"></i><input type="text" id="topic" maxlength="240" aria-label="研究主题" placeholder="关键词、论文题名或 GitHub 仓库地址" autocomplete="off" required></div>
+        <button id="analysisMode" type="button" title="调整分析方式" aria-haspopup="dialog"></button>
+        <button id="run" class="primary" type="submit"></button>
+      </form>
+      <div id="heading" class="heading"></div>
+    </div>
+    <div id="layout" class="layout">
+      <nav id="tabs" aria-label="研究结果"></nav>
+      <div id="metrics" class="stats"></div>
+      <section id="content" class="result"></section>
+      <aside id="side" aria-label="研究进度"></aside>
+    </div>
+  </main>
+  <section class="wrap" id="reading" aria-label="深度阅读" hidden></section>
+  <nav id="dock" aria-label="移动导航" hidden>
+    <button data-page="home"><i data-icon="House"></i>首页</button>
+    <button data-page="study"><i data-icon="ScanSearch"></i>AI 研究</button>
+    <button data-page="library"><i data-icon="BookOpen"></i>文献库</button>
+    <button data-page="lab"><i data-icon="FlaskConical"></i>实验室</button>
+    <button data-page="account"><i data-icon="UserRound"></i>我的</button>
+  </nav>
+  <dialog id="modal" aria-labelledby="dialogTitle">
+    <div class="row modalhead"><h2 id="dialogTitle"></h2><button id="close" title="关闭" aria-label="关闭"><i data-icon="X"></i></button></div>
+    <div id="body"></div>
+  </dialog>
+</body>
+</html>

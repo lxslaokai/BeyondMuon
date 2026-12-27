@@ -1,0 +1,11 @@
+.git
+.env*
+.venv
+venv
+runs
+**/__pycache__
+**/*.bin
+**/*.pt
+**/input.txt
+docs/defense
+out

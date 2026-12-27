@@ -1,0 +1,87 @@
+/* The shared handheld shell owns navigation, color scheme and keyboard insets. */
+#mobileView .local-title{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.local-counts{display:grid;grid-template-columns:1fr 1fr;padding:12px 0 16px;border-bottom:1px solid var(--line)}
+.local-counts button{justify-content:flex-start;text-align:left;padding:4px 8px 4px 0;gap:10px;color:var(--sub);font-size:13px;border-radius:0}
+.local-counts button+button{border-left:1px solid var(--line);padding-left:16px}
+.local-counts b{font-size:26px;line-height:1.25;color:var(--accent)}
+.local-counts button+button b{color:var(--ink)}
+.local-recent{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--line)}
+.local-recent .m-row{flex:1;min-width:0;border:0}
+.local-recent b,.local-recent small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.local-recent .m-row span{grid-template-columns:minmax(0,1fr)}
+.local-remove{width:44px;padding:0;color:var(--muted)}
+.local-blank{padding:6px 0 18px;color:var(--muted)}
+.local-topline{padding:13px 0 4px}
+.local-stats{border-top:1px solid var(--line);padding:16px 0 6px}
+.local-stats .m-values{margin:7px 0 10px}
+.local-stats small{font-size:14px}
+.local-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.local-search .field{min-width:0;margin:0;padding-inline:10px;min-height:46px}
+#localQuery{min-width:0;width:100%;font-size:16px;padding:4px 0}
+#mobileView #localRun{padding:10px 13px;min-width:48px}
+.local-presets{margin-top:14px}
+.local-presets button{border-bottom:1px solid var(--line);width:100%;border-radius:0;justify-content:space-between;padding:13px 0;font-size:15px}
+.local-presets svg{color:var(--muted)}
+.local-label{font-size:13px;color:var(--muted);margin-top:8px}
+#localStatus{font-size:13px;color:var(--accent);min-height:24px;margin-top:7px}
+#localStatus.warn,.local-warn{color:var(--amber)}
+#localResults h2{margin-top:13px}
+#localResults .item{padding:13px 0}
+.local-paper a{font-size:15px;line-height:1.5;font-weight:550}
+.local-compare{border-left:3px solid var(--accent);margin:12px 0;padding:2px 0 2px 12px;color:var(--sub)}
+.local-compare p,.local-paper .tiny{margin-top:6px}
+.local-notes{margin:12px 0;padding:10px 0;border-block:1px solid var(--line)}
+.local-notes label{font-weight:600}
+#localNote,#localCopy{font:inherit;font-size:16px;color:var(--ink);background:var(--soft);border:1px solid var(--line);border-radius:6px;padding:10px 12px;display:block;resize:vertical;width:100%}
+#localCopy{min-height:120px;max-height:45vh}
+.local-actions{display:flex;justify-content:flex-end;gap:14px;margin-top:10px}
+.local-danger{color:#aa3729}
+@media(prefers-color-scheme:dark){.local-danger{color:#ff9c93}}
+@media(max-width:350px){.local-counts button{font-size:12px;gap:6px}.local-counts button+button{padding-left:12px}}
+.net-entry{display:flex;gap:12px;align-items:center;width:100%;white-space:normal;text-align:left;justify-content:flex-start;background:var(--tint);padding:12px 14px;color:var(--accent);border-radius:8px}
+.net-entry span{display:grid;gap:1px;flex:1;min-width:0}
+.net-entry b{font-size:16px;font-weight:650}
+.net-entry small{font-size:12px;color:var(--sub)}
+.net-entry>svg:first-child{width:25px;height:25px}
+.net-mode{margin:0 0 14px;display:grid;grid-template-columns:1fr 1fr;gap:4px;border-radius:8px;padding:3px;background:var(--soft)}
+.net-mode button{color:var(--muted);font-size:14px;padding:5px 3px;gap:6px}
+.net-mode button[aria-pressed=true]{background:var(--surface);box-shadow:0 1px 4px #1225281c;color:var(--accent);font-weight:650}
+.net-caption{font-size:12px;line-height:1.6;color:var(--muted);margin:8px 0 12px}
+.net-caption svg{width:15px;height:15px;margin-right:5px}
+#webRun{white-space:nowrap}
+#mobileView #webQuery{padding:0;min-width:0}
+.net-state{font-size:13px;color:var(--accent);margin-top:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
+.net-state:empty{display:none}
+.net-state.failed{color:var(--amber)}
+.net-action{width:100%;background:var(--tint);color:var(--accent);margin:10px 0 0;padding:11px 6px}
+.net-action svg{width:17px;height:17px}
+.net-subject{font-size:16px;font-weight:600;margin:16px 0 3px}
+.net-paper{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;padding:15px 0;border-top:1px solid var(--line);scroll-margin-top:10px}
+.net-paper>span{color:var(--muted);font-size:13px;padding-top:1px;font-variant-numeric:tabular-nums}
+.net-paper h3{font-size:15px;line-height:1.5;color:var(--ink);font-weight:600}
+.net-paper small{display:block;margin-top:6px;color:var(--muted);font-size:12px}
+.net-paper button{white-space:normal;text-align:left;overflow-wrap:anywhere;justify-content:flex-start;color:var(--accent);font-size:13px;padding:4px 0;gap:5px;min-width:0;max-width:100%}
+.net-paper button svg{width:14px;height:14px}
+.net-report{border-top:1px solid var(--line);padding:14px 0;margin-top:12px;line-height:1.75}
+.net-report p{font-size:14px;margin:6px 0 10px;color:var(--sub)}
+.net-report .link{white-space:normal;text-align:left;justify-content:flex-start;line-height:1.5;gap:5px;font-size:14px}
+.net-report h3{margin-top:12px}
+.net-credentials{display:flex;align-items:center;gap:12px;margin:7px 0;border-bottom:1px solid var(--line)}
+.net-credentials .net-key{flex:1;min-width:0;border:0}
+.net-repair{display:flex;gap:22px;margin-top:3px}
+.net-credentials .link,.net-repair .link{min-height:44px;gap:5px;white-space:nowrap}
+.net-credentials .link svg,.net-repair .link svg{width:16px;height:16px}
+.net-key.m-row>svg:first-child{background:var(--tint);color:var(--accent)}
+#connection[data-scope=online]{color:#32689d}
+.net-files{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+.net-files .link{min-height:42px;gap:5px}
+.net-files .link svg{width:16px;height:16px}
+.net-files+.net-caption{margin-top:0}
+.net-subject,.net-paper h3,.net-paper small,.net-report{overflow-wrap:anywhere}
+.excerpt-form{display:grid;gap:10px}
+.excerpt-form input,.excerpt-form textarea{font:inherit;font-size:16px;padding:10px;color:var(--ink);background:var(--soft);border-radius:6px;border:1px solid var(--line);width:100%;min-width:0}
+.net-paper .ev-parts summary{min-height:42px}
+.net-paper .ev-piece p{font-size:14px}
+.net-report .ev-point p{margin-bottom:0}
+@media(prefers-color-scheme:dark){#connection[data-scope=online]{color:#a1c8f4}}
+@media(max-width:350px){.net-entry{padding:10px;gap:9px}.net-mode button{font-size:13px}}

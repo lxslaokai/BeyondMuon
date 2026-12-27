@@ -1,3 +1,11 @@
+# BeyondMuon · Research Agent / 公开版
+
+本分支从原作者公开版本出发整理通用 Agent。保留原作者代码及其许可声明，软件演示只用合成数据。公开整理提交不冒充原始开发历史。
+
+运行：`python -X utf8 -m agent.web --no-browser`。测试：`python -X utf8 -m unittest discover -s tests`。
+
+---
+
 <div align="center">
 
 <img src="assets/delving_into_muon.png" alt="Delving into Muon and Beyond banner" width="100%">
@@ -203,7 +211,7 @@ This project is based on Andrej Karpathy's
 [nanoGPT](https://github.com/karpathy/nanoGPT), which provides the compact GPT
 model and training-loop style used here.
 
-We also thank the maintainers of [Muon](https://github.com/KellerJordan/Muon), PyTorch, [PyTorch Image Models (`timm`)](https://github.com/huggingface/pytorch-image-models), and the OpenWebText dataset resources. 
+We also thank the maintainers of [Muon](https://github.com/KellerJordan/Muon), PyTorch, [PyTorch Image Models (`timm`)](https://github.com/huggingface/pytorch-image-models), and the OpenWebText dataset resources.
 
 ## License
 
