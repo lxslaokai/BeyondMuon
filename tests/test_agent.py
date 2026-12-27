@@ -3,6 +3,18 @@ from agent.scout import merge, assess, choose, safe_plan
 
 
 class AgentTests(unittest.TestCase):
+    def test_cli_patent_tool_uses_public_index(self):
+        from agent import scout
+        calls=[]
+        def get(url):
+            calls.append(url)
+            return b'{"data":[{"ucid":"US123456B2","title":"Neural network","publicationDate":"2025-11-04"}]}'
+        self.assertIn('s2pat',scout.TOOLS)
+        self.assertNotIn('patents',scout.TOOLS)
+        rows=list(scout.TOOLS['s2pat']('neural network',get))
+        self.assertIn('/patent/search?',calls[0])
+        self.assertIn('/US123456B2?',rows[0][1])
+
     def test_failure_is_not_negative_evidence(self):
         self.assertEqual(assess([], 2), 'INCOMPLETE')
         self.assertEqual(assess([], 0), 'EMPTY')

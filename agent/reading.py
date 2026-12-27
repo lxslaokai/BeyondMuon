@@ -40,7 +40,7 @@ def checked(value, size):
 
 
 def fetch(url):
-    req = Request(url, headers={'User-Agent':'BeyondMuon/8.0 (academic research)'})
+    req = Request(url, headers={'User-Agent':'BeyondMuon/8.1 (academic research)'})
     with build_opener(adviser._NoRedirect).open(req, timeout=14) as r:
         raw = r.read(2_000_001)
     if len(raw) > 2_000_000:
@@ -67,6 +67,38 @@ def search(query):
     return found
 
 
+def body_parts(root):
+    # Keep original paragraph numbers. Prefer different diagnostic sections to four neighbours.
+    sections = {}
+    for section in root.findall('./body//sec'):
+        heading = section.find('title')
+        if heading is not None:
+            title = ' '.join(''.join(heading.itertext()).split())[:32]
+            for para in section.findall('./p'):
+                sections[para] = title
+    targets = ('method|approach|方法', 'result|evaluation|结果|评估', 'ablation|消融',
+               'limitation|局限', 'data ?set|数据集', 'discussion|讨论')
+    first, fallback = {}, {}
+    for i, para in enumerate(root.findall('./body//p'), 1):
+        text = ' '.join(''.join(para.itertext()).split())[:800]
+        if len(text)<32:
+            continue
+        title = sections.get(para,'')
+        label = f'正文第 {i} 段'+(' · '+title if title else '')
+        item = (i,dict(label=label,text=text))
+        if len(fallback)<4:
+            fallback[i] = item[1]
+        for rank, pattern in enumerate(targets):
+            if re.search(pattern,title,re.I):
+                first.setdefault(rank,item)
+                break
+    chosen = dict(first[k] for k in sorted(first)[:4])
+    for i, part in fallback.items():
+        if len(chosen)<4:
+            chosen[i] = part
+    return [chosen[i] for i in sorted(chosen)]
+
+
 def enrich(paper):
     doi = paper.get('doi', '')
     if not doi or paper.get('pmcid') or '"' in doi:
@@ -84,13 +116,7 @@ def enrich(paper):
     actual = root.findtext('./front/article-meta/article-id[@pub-id-type="doi"]', '')
     if actual.strip().lower() != doi.lower():
         raise Problem('正文 DOI 无法核对，未加入。')
-    parts = list(paper['parts'])
-    for i, para in enumerate(root.findall('./body//p'), 1):
-        text = ' '.join(''.join(para.itertext()).split())[:800]
-        if len(text) >= 32:
-            parts.append(dict(label=f'正文第 {i} 段', text=text))
-        if len(parts) == len(paper['parts'])+4:
-            break
+    parts = list(paper['parts']) + body_parts(root)
     if len(parts) == len(paper['parts']):
         raise Problem('未读到可用的正文段落。')
     return dict(paper, parts=parts, pmcid=pmc)
@@ -112,8 +138,12 @@ def completion(model, payload, question):
     if question:
         rules += '只返回一个含 text 和 refs 的对象回答当前问题。此前回答不是证据；材料不足时说明缺什么。'
     else:
-        rules += ('返回四项：comparison 对照方法、数据和指标，至少两份有片段时必须引用不同资料；只有一份则只分析该份。'
-                  'limitations 交代局限并区别材料缺失，hypothesis 给出待验证假设，test 写明对照、指标、否证条件。')
+        rules += ('返回 comparison 对照方法、数据和指标，至少两份有片段时必须引用不同资料；只有一份则只分析该份。'
+                  'limitations 区分局限和材料缺失，hypothesis 从差异提出待验证假设，test 写明基线、控制变量、指标和否证条件。'
+                  '另给 contrasts 数组，至多三组。逐组对比不同资料的具体动作、对象、次序和适用条件，关注异词同义与反例，不能判断专利授权。'
+                  '每组格式 {"relation":"partial","text":"判别理由及缺口","refs":["1.1","2.1"],"quotes":["原文一","原文二"]}。'
+                  'relation 限 same 动作相同、partial 部分重合、conditional 条件不同、insufficient 证据不足。'
+                  'quotes 依次从对应 evidence.text 逐字复制 8 至 160 个字符，保留语言及空格，不得改写或加省略号。无可靠引文则返回空数组。')
     body = dict(model=model.name, stream=False, max_tokens=2600, messages=[
         dict(role='system', content=rules), dict(role='user', content=json.dumps(payload, ensure_ascii=False))])
     if urlsplit(model.endpoint).hostname == 'api.deepseek.com':
@@ -152,7 +182,24 @@ def analyze(study, model, question):
             return dict(text=text.strip(), refs=refs)
         if question:
             return dict(prior, turns=prior['turns']+[dict(question=question, **point(raw))])
-        return dict({k:point(raw[k], k=='comparison') for k in SECTIONS}, turns=[])
+        report = dict({k:point(raw[k], k=='comparison') for k in SECTIONS}, turns=[])
+        pairs = raw.get('contrasts', [])
+        if not isinstance(pairs, list) or len(pairs)>3:
+            raise ValueError
+        report['contrasts'] = []
+        for pair in pairs:
+            result = point(pair)
+            refs, quotes, relation = result['refs'], pair['quotes'], pair['relation']
+            if (relation not in ('same','partial','conditional','insufficient') or len(refs)!=2
+                    or refs[0].split('.')[0]==refs[1].split('.')[0]
+                    or not isinstance(quotes,list) or len(quotes)!=2):
+                raise ValueError
+            for ref, quote in zip(refs,quotes):
+                if (not isinstance(quote,str) or len(quote.strip())<8 or len(quote)>160
+                        or quote not in evidence[ref]['text'] or (model.key and model.key in quote)):
+                    raise ValueError
+            report['contrasts'].append(dict(result, quotes=quotes, relation=relation))
+        return report
     except HTTPError as exc:
         raise Problem('模型服务：'+sources.reason(exc)) from None
     except (KeyError, IndexError, TypeError, ValueError, AttributeError):
@@ -192,7 +239,7 @@ class Shelf:
         try:
             env = {k:v for k,v in os.environ.items() if k.upper() in ('SYSTEMROOT','TEMP','TMP','WINDIR')}
             res = subprocess.run([sys.executable, '-I', '-S', str(Path(__file__).with_name('pdf_extract.py'))],
-                                 input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=18,
+                                 input=raw, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=35,
                                  check=True, env=env)
             parsed = json.loads(res.stdout)
         except (OSError, subprocess.SubprocessError, ValueError):
@@ -200,11 +247,12 @@ class Shelf:
         finally:
             PDF_SLOT.release()
         if not parsed['parts']:
-            raise Problem('前 24 页没有可提取文字。扫描件请先做 OCR。')
+            raise Problem('已检查的页面没有可提取文字。扫描件请先做 OCR。')
         if any(p['parts']==parsed['parts'] for p in papers):
             raise Problem('该 PDF 的片段已在当前资料中。')
-        title = '本机 PDF '+str(len(papers)+1)+' · '+parsed['parts'][0]['text'][:58]
-        paper = dict(kind='pdf', title=title, year='', venue=f"共 {parsed['pages']} 页", **parsed)
+        title = '本机 PDF '+str(len(papers)+1)+' · '+parsed['textPages'][0]['text'][:58]
+        coverage = f"提取 {len(parsed['textPages'])}/{parsed['pages']} 页 · 检查 {parsed['scanned']} 页"
+        paper = dict(kind='pdf', title=title, year='', venue=coverage+(' · 已截断' if parsed['clipped'] else ''), **parsed)
         return self.store(previous['query'] if previous else title, papers+[paper])
 
     def run(self, op, data, settings):

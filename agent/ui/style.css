@@ -96,7 +96,7 @@ nav small{font-size:12px;font-weight:600;background:#edf1f2;color:#536769;paddin
 .section.finding p b{color:#125647}
 .section.figures{padding:21px 0 0}
 .plot-info{margin:10px 0 21px;display:flex;justify-content:space-between}
-.plot{height:clamp(165px,21vh,224px);display:grid;grid-template-columns:repeat(6,minmax(0,1fr));position:relative;margin:0 0 54px 30px}
+.plot{height:clamp(165px,21vh,224px);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));position:relative;margin:0 0 54px 30px}
 .axis{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
 .axis span{height:0;border-top:1px dashed #dce5eb;position:relative}
 .axis span:last-child{border-top:1px solid #b6c5d0}
@@ -165,6 +165,36 @@ button.column{position:relative;display:flex;align-items:end;height:100%;padding
 .hit-count{font-size:13px!important;color:var(--sub)!important}
 .filters{display:flex;gap:10px;align-items:center;margin-bottom:12px}
 .filters .field{height:38px}
+.filters:has([aria-label="相关性"]){flex-wrap:wrap;gap:8px}
+.filters:has([aria-label="相关性"]) .field{flex:1 1 185px}
+.filters:has([aria-label="相关性"]) select{min-width:0;max-width:190px;height:38px}
+.rel-line,.level-bar,.term-row>div,.screen-next{display:flex;align-items:baseline;flex-wrap:wrap;gap:4px 10px}
+.rel-line{font-size:13px;color:var(--sub);margin-top:6px;overflow-wrap:anywhere}
+.rel-line span{min-width:0;flex:1 1 155px}
+.rel-line b{font-size:12px;border-radius:4px;padding:1px 6px;font-weight:600}
+.rel-priority{background:#ddf3eb;color:#006855}.rel-possible{background:#e8f0fa;color:#305b87}
+.rel-unknown{background:#fbf0df;color:#895116}.rel-weak{background:#edf0f3;color:#506170}
+.ref-no{font:600 13px Consolas,monospace;color:var(--muted);margin-right:9px}
+.level-bar{margin-top:14px;gap:8px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+.level-bar button{gap:6px;min-width:0;font-size:13px;padding:6px 8px;justify-content:flex-start}
+.level-bar button:hover:not(:disabled){background:white;border-color:currentColor}
+.level-bar strong{font-size:16px;margin-left:auto}.level-bar svg{width:14px;height:14px}
+.screening{margin:14px 0;padding:12px 0;font-size:13px;border-block:1px solid var(--line)}
+.screening .row{color:var(--sub);margin-bottom:6px;flex-wrap:wrap;gap:5px}
+.screening h3{font-size:14px;color:var(--ink)}
+.term-row{display:grid;grid-template-columns:minmax(130px,32%) minmax(0,1fr);padding:5px 0;gap:8px;align-items:baseline}
+.term-row strong{font-weight:500;font-family:Consolas,monospace;color:#305b70}
+.term-row span{max-width:100%}
+.screening .cite-ref{display:inline-flex;font:600 13px Consolas,monospace;min-height:26px;padding:3px 5px;color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.screen-next{flex-wrap:nowrap;margin-top:7px;color:var(--sub);align-items:flex-start;gap:6px}
+.screen-next svg{margin-top:2px;height:16px;color:var(--accent)}
+@media(max-width:720px){
+  .level-bar{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .filters:has([aria-label="相关性"]) .field{flex-basis:100%}
+  .filters:has([aria-label="相关性"]) select{flex:1 1 115px;max-width:100%}
+  .term-row{grid-template-columns:minmax(0,1fr);gap:1px}
+  .screening .cite-ref{min-height:34px}
+}
 .filterbar{min-height:30px;gap:8px}
 .filterbar .link{gap:5px}
 .filterbar .link svg{width:14px;height:14px}

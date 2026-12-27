@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 import re
 from urllib.parse import urlsplit
 
-from . import adviser, scout, sources
+from . import adviser, relevance, scout, screening, sources
 
 
 def _public_stats(margin):
@@ -87,7 +87,7 @@ VOCAB = {'图神经网络': 'graph neural networks', '多模态': 'multimodal', 
          '大语言模型': 'large language models', '检索增强生成': 'retrieval augmented generation',
          '优化器': 'optimizer', '逆平方根': 'inverse square root', '目标检测': 'object detection',
          '深度学习': 'deep learning', '语音识别': 'speech recognition', '知识蒸馏': 'knowledge distillation'}
-STOP = set('a an the on for of or in and with from using based by how beyond into to via official code implementation'.split())
+STOP = relevance.STOP
 
 
 def _terms(text):
@@ -97,15 +97,55 @@ def _terms(text):
     return list(dict.fromkeys(terms)) or re.findall(r'\w+', text)
 
 
-def _rank(rows, terms):
+def _merged(rows):
     result = scout.merge(rows)
-    excerpts = {r['url']: r['snippet'] for r in rows if r['snippet']}
-    for r in result:
-        r['snippet'] = excerpts.get(r['url'], '')
-        title = r['title'].casefold()
-        r['features'] = [s for s in terms if s.casefold() in title]
-        r['score'] = len(r['features'])
-    return sorted(result, key=lambda r: (-r['score'], -len(r['hits']), r['title']))
+    for row in result:
+        row.setdefault('snippet','')
+    return result
+
+
+def _rank(rows, terms):
+    return relevance.rank(_merged(rows), ' '.join(terms))
+
+
+def rank_results(rows, rights, topic, ideas):
+    queries = {tag:idea['query'] for idea in ideas for tag in idea['hits']}
+    context = ' '.join(idea['query'] for idea in ideas)
+    if relevance.optimizer_context(relevance.terms(topic), rows, context):
+        context += ' optimizer'
+    for group in (rows, rights):
+        relevance.rank(group, topic, context=context, queries=queries)
+
+
+def review_live(data):
+    """Recompute only derived fields; keep source records, times and failed requests intact."""
+    if data['mode']!='live':
+        raise ValueError('请使用联网研究结果')
+    rows, rights, ideas = ([dict(r) for r in data[field]] for field in ('papers','patents','ideas'))
+    trace = data['trace']
+    rank_results(rows, rights, data['keywords'], ideas)
+    for prefix,group in [('P',rows),('T',rights)]:
+        for n,row in enumerate(group,1):
+            row['ref'] = f'{prefix}{n:02d}'
+    queries = {tag for idea in ideas for tag in idea['hits']}
+    background = {t['id'] for t in trace if not t['error'] and t['id'] not in queries}
+    for idea in ideas:
+        hits = set(idea['hits'])
+        idea['review'] = dict(papers=sum(not hits.isdisjoint(r['hits']) for r in rows),
+                              patents=sum(not hits.isdisjoint(r['hits']) for r in rights),
+                              failures=sum(bool(t['error']) for t in trace if t['id'] in hits))
+        idea['screen'] = screening.check(idea,data['keywords'],rows+rights,trace,background)
+    counts = {level:sum(r['relevance']['level']==level for r in rows+rights) for level in relevance.LABELS}
+    primary = [r for r in rows+rights if r['relevance']['level']=='priority']
+    summary = f'去重后有 {len(rows)} 条论文、{len(rights)} 条专利线索。'
+    if primary:
+        summary += f'建议先核对《{primary[0]["title"]}》的技术步骤与适用条件。'
+    else:
+        summary += '暂无优先复核项，建议补充研究对象和技术关键词。'
+    if data['failures']:
+        summary += f"有 {data['failures']} 次查询未完成。"
+    summary += '题录命中不等于技术相同，未命中也不能证明首创。'
+    return dict(data,papers=rows,patents=rights,ideas=ideas,summary=summary,levels=counts)
 
 
 def _suggest(terms, papers):
@@ -150,23 +190,37 @@ def investigate(topic, model, emit, stop):
         tag = 'R' + str(len(trace) + 1)
         label = sources.LABELS[source]
         note(f'{tag} · {label}', q, step)
+        record = dict(id=tag, source=source, query=q, reason=why)
         batch, error = [], None
         try:
-            for title, url, year, snippet in sources.search(source, q):
+            try:
+                rows = sources.search(source, q)
+            except OSError as exc:
+                if source != 's2pat' or not sources.retryable_search(exc):
+                    raise
+                record['firstError'] = sources.reason(exc)
+                note(f'{tag} · 专利重试', record['firstError'] + '，等待 1 秒后重试一次。', step, True)
+                if stop.wait(1):
+                    raise InterruptedError()
+                rows = sources.search(source, q)
+            for title, url, year, snippet in rows:
                 u = urlsplit(url)
                 if (u.scheme not in ('https', 'http') or u.hostname not in
-                        {'arxiv.org', 'doi.org', 'patents.google.com', 'europepmc.org'}):
+                        {'arxiv.org', 'doi.org', 'patents.google.com', 'europepmc.org','api.semanticscholar.org'}):
                     continue
                 batch.append(dict(title=scout.clean(title)[:400], url=url, source=source,
                                   year=str(year)[:4], hits=[tag], snippet=scout.clean(snippet)[:600]))
+        except InterruptedError:
+            raise
         except Exception as exc:
             batch, error = [], sources.reason(exc)
         check()
-        target = patents if source in ('patents', 'epmc') else papers
+        target = patents if source in ('patents', 'epmc', 's2pat') else papers
         target.extend(batch)
-        trace.append(dict(id=tag, source=source, query=q, reason=why, count=len(batch), error=error))
+        record.update(count=len(batch), error=error)
+        trace.append(record)
         note(f'{tag} · {why}', error or f'{label} 返回 {len(batch)} 条', step, bool(error))
-        return tag
+        return record
 
     note('制定计划', '识别主题、跨库检索、形成候选，再逐项反查论文与专利。', 1)
     repo = None
@@ -191,11 +245,13 @@ def investigate(topic, model, emit, stop):
         lookup('crossref', ' '.join(terms[:2])[:150], '题名匹配不足，放宽关键词', 2)
         first = _rank(papers, terms)
     origin = '规则建议'
-    ideas = _suggest(terms, first)
+    focus = [t for t in terms if t.casefold() not in relevance.FILLER] or terms
+    ideas = _suggest(focus, first)
     if model:
-        note('模型分析', f'使用前 {min(8, len(first))} 条候选题录，生成待验证假设。', 3)
+        evidence = [r for r in first if r['score']][:8]
+        note('模型分析', f'使用 {len(evidence)} 条相关候选题录，生成待验证假设。', 3)
         try:
-            ideas = adviser.propose(model, keywords, first)
+            ideas = adviser.propose(model, keywords, evidence)
             origin = '模型建议 · ' + getattr(model, 'name', '兼容服务')
         except Exception as exc:
             note('模型不可用', sources.reason(exc) + '，改用规则分析。', 3, True)
@@ -203,28 +259,20 @@ def investigate(topic, model, emit, stop):
     note('形成候选', f'{origin} · {len(ideas)} 条待验证思路。', 3)
     for i, idea in enumerate(ideas, 1):
         q = idea['query']
-        idea['hits'] = [lookup('crossref', q, f'思路 {i} 论文反查', 4),
-                        lookup('patents', q, f'思路 {i} 专利反查', 4)]
+        paper = lookup('crossref', q, f'思路 {i} 论文反查', 4)
+        primary = lookup('s2pat', q, f'思路 {i} 专利反查', 4)
+        idea['hits'] = [paper['id'], primary['id']]
+        if primary['error']:
+            backup = lookup('epmc', q, f"思路 {i} 专利补查（{primary['id']} 未完成）", 4)
+            primary['fallback'] = backup['id']
+            idea['hits'].append(backup['id'])
     if not patents:
         lookup('epmc', ' '.join(terms[:3])[:120], '补查主题相关专利', 4)
-    rows, rights = _rank(papers, terms), _rank(patents, terms)
-    for idea in ideas:
-        hits = set(idea['hits'])
-        idea['review'] = dict(papers=sum(not hits.isdisjoint(r['hits']) for r in rows),
-                              patents=sum(not hits.isdisjoint(r['hits']) for r in rights),
-                              failures=sum(bool(t['error']) for t in trace if t['id'] in hits))
+    rows, rights = _merged(papers), _merged(patents)
     failures = sum(bool(t['error']) for t in trace)
     status = 'INCOMPLETE' if failures else ('REVIEW' if rows or rights else 'EMPTY')
-    summary = f'按题名去重后有 {len(rows)} 条论文线索和 {len(rights)} 条专利线索。'
-    if rows and rows[0]['score']:
-        summary += f'建议先核对《{rows[0]["title"]}》中的方法、对照和适用条件。'
-    else:
-        summary += '缺少直接匹配的论文题名，建议改用核心英文术语重试。'
-    if failures:
-        summary += f'有 {failures} 次查询未完成。'
-    summary += '词面匹配不等于技术相同，未命中也不能证明首创。'
     note('整理证据', f'{len(rows)} 个论文题名，{len(rights)} 个专利题名，{failures} 次查询失败。', 5, bool(failures))
-    return dict(mode='live', topic=text, keywords=query, utc=datetime.now(timezone.utc).isoformat(),
+    return review_live(dict(mode='live', topic=text, keywords=query, utc=datetime.now(timezone.utc).isoformat(),
                 raw=len(papers) + len(patents), papers=rows, patents=rights, trace=trace, coverage=status,
                 failures=failures, ideas=ideas, origin=origin, events=events, repo=repo, references=[],
-                manual=[], summary=summary)
+                manual=[]))

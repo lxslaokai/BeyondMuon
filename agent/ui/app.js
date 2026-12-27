@@ -4,7 +4,8 @@ const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCod
 const ico = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icons[name]}</svg>`;
 document.querySelectorAll('[data-icon]').forEach(el => el.outerHTML = ico(el.dataset.icon));
 const methods = {Baseline:'基线', Candidate:'候选方案', Short:'短路径'};
-const sources = {arxiv:'arXiv',crossref:'Crossref',patents:'Google Patents',epmc:'Europe PMC'};
+const sources = {arxiv:'arXiv',crossref:'Crossref',patents:'Google Patents',epmc:'Europe PMC',s2pat:'Semantic Scholar 专利'};
+const patentQuery=t=>['patents','epmc','s2pat'].includes(t.source);
 const statuses = {running:'进行中',done:'已完成',cancelled:'已取消',failed:'未完成'};
 const state = {data:null,mode:'demo',tab:'overview',metric:'ms',job:null,active:null,token:0,model:{},draft:''};
 const portable=JSON.parse($('#portable')?.textContent||'null');
@@ -76,9 +77,9 @@ function chart(d){
     return `<button class="column ${cls}" data-method="${name}" style="--height:${100*s[metric]/top}%" title="${methods[name]} · ${measures[metric]} ${value} ${unit} · ${name===d.winner?'已选中':s.accept?'通过验证阈值':'未通过验证阈值'}">
       <span class="barfill"><strong>${value}</strong></span><span class="method">${methods[name].replace('Baseline ','')}</span><span class="delta">${delta}</span></button>`;
   });
-  return `<section class="section figures"><div class="row"><h2>${ico('ChartColumn')}六组方法对照</h2><div class="seg" role="group" aria-label="对照指标">
+  return `<section class="section figures"><div class="row"><h2>${ico('ChartColumn')}演示方案对照</h2><div class="seg" role="group" aria-label="对照指标">
     ${Object.entries(measures).map(([key,label])=>`<button data-metric="${key}" aria-pressed="${key===metric}" class="${key===metric?'on':''}">${label}</button>`).join('')}</div></div>
-    <div class="plot-info tiny"><span>${time?'中位数':'均值'} · ${unit} · 越低越好</span><span>相对基线 的${time?'变化率':'差值'}</span></div>
+    <div class="plot-info tiny"><span>${time?'中位数':'均值'} · ${unit} · 越低越好</span><span>相对基线的${time?'变化率':'差值'}</span></div>
     <div class="plot" role="group" aria-label="${measures[metric]}对照，单位 ${unit}"><div class="axis" aria-hidden="true">${axis}</div>${columns.join('')}</div>
     <div class="row chartfoot"><div class="tiny legend"><i></i>验证集筛选：${methods[d.winner]}<span>固定演示数据</span></div>${arrow('toStats','筛选依据')}</div></section>`;
 }
@@ -89,10 +90,24 @@ function methodDetails(d,key){
   dialog(`${methods[key]} · 实验详情`,`${rows}<div class="note ${s.accept?'good':''}"><b>${result}</b><br>验证损失上限 ${cutoff.toFixed(5)} bit/byte，容差 ${d.margin}。</div><p class="tiny">合成示例，测试集不参与筛选。</p><div class="links"><button id="compare" class="primary">${ico('FlaskConical')}全部实验</button></div>`);
   $('#compare').onclick=()=>{$('#modal').close();render(d,'stats');$('#margin').focus();};
 }
+const levels={priority:'优先复核',possible:'可能相关',unknown:'信息不足',weak:'弱相关'};
+function levelSelect(id,value=''){
+  return `<select id="${id}" aria-label="相关性"><option value="">全部相关性</option>${Object.entries(levels).map(([k,v])=>`<option value="${k}" ${k===value?'selected':''}>${v}</option>`).join('')}</select>`;
+}
+function evidenceBasis(r){
+  const rel=r.relevance;
+  return [rel.reason,rel.title.length?'题名：'+rel.title.join('、'):'',rel.abstract.length?'摘要：'+rel.abstract.join('、'):''].filter(Boolean).join(' · ');
+}
+function relevanceLine(r){
+  const rel=r.relevance;
+  if(!rel)return '';
+  return `<div class="rel-line"><b class="rel-${esc(rel.level)}">${esc(rel.label)}</b><span>${esc(evidenceBasis(r))}</span></div>`;
+}
 function entry(r){
   const info = [r.year,...r.sources.map(s=>sources[s]),r.hits.join(' / ')].filter(Boolean).join('　·　');
-  return `<div class="item">${external(r.url,r.title)}<div class="tiny">${esc(info)}</div>
-    ${r.snippet?`<details><summary>摘要片段</summary><p>${esc(r.snippet)}</p></details>`:''}</div>`;
+  return `<div class="item">${r.ref?`<span class="ref-no">${esc(r.ref)}</span>`:''}${external(r.url,r.title)}
+    <div class="tiny">${esc(info)}${r.relevance&&!r.snippet?'　·　仅题录':''}</div>${relevanceLine(r)}
+    ${r.snippet?`<details><summary>摘要片段</summary><p>${esc(r.snippet)}</p>${r.snippetUrl&&r.snippetUrl!==r.url?external(r.snippetUrl,'摘要来源'):''}</details>`:''}</div>`;
 }
 function repairEvidence(v,detail=false){
   if(!v)return '';
@@ -104,20 +119,37 @@ function repairEvidence(v,detail=false){
 function confirmation(v){
   return `<section class="section"><h2>${ico('FlaskConical')}公开演示对照</h2><p>下方只展示前端如何读取结构化结果、切换指标和导出报告，不承载内部实验数值。</p></section>`;
 }
+function reviewButton(d,i=0){
+  return state.originals&&!state.offline&&d.mode==='live'&&d.ideas[i]?.screen?
+    `<button class="review-open" data-original="${i}">${ico('BookOpen')}原文复核${ico('ChevronRight')}</button>`:'';
+}
+async function openReview(i){
+  const data=state.data,job=state.job;
+  try{
+    const panel=await import('./review-ui.mjs');
+    if(state.data===data&&state.job===job&&!$('#modal').open)await panel.openReview(data,job,i);
+  }catch(e){error(e);}
+}
 function overview(d){
   const demo=d.mode==='demo';
+  const top=d.levels?[...d.papers,...d.patents].filter(r=>r.relevance.level==='priority'):d.papers;
+  const distribution=d.levels?`<div class="level-bar">${Object.entries(levels).map(([k,v])=>
+    `<button class="rel-${k}" data-level="${k}" title="筛选${v}">${v}<strong>${d.levels[k]}</strong>${ico('ChevronRight')}</button>`).join('')}</div>`:'';
   const html=`<div class="section finding"><div class="row"><h2>${ico('ScanSearch')}${demo?'演示说明':'检索摘要'}</h2>${arrow('toIdeas',demo&&d.comparisons?.length?'查新对照 · '+d.comparisons.length+' 组':'查看查新依据')}</div>
-    ${demo?repairEvidence(d.innovation):`<p>${esc(d.summary)}</p>`}
+    ${demo?repairEvidence(d.innovation):`<p>${esc(d.summary)}</p>${distribution}${reviewButton(d)}`}
     ${d.repo?`<div class="item">${external(d.repo.url,d.repo.name)}<p>${esc(d.repo.description)}</p></div>`:''}</div>`;
   return html+(demo?confirmation(d.innovation)+'<h2>演示方案对照</h2>'+chart(d):`<div class="section"><div class="row"><h2>优先复核</h2>${arrow('toPapers','全部题录')}</div>
-    ${d.papers.slice(0,4).map(entry).join('')||'<p>没有匹配的论文题名。</p>'}</div>`);
+    ${top.slice(0,4).map(entry).join('')||'<p>暂无优先复核项，其他线索保留在全部题录中。</p>'}</div>`);
 }
 function paperList(d,kind='',container=$('#content')){
   const prefix=container.id==='content'?'':'lib-';
   const field=id=>container.querySelector('#'+prefix+id);
   const rows=d.papers.concat(d.patents);
+  const order=Object.keys(levels);
+  if(d.levels)rows.sort((a,b)=>order.indexOf(a.relevance.level)-order.indexOf(b.relevance.level));
   const names=[...new Set(rows.flatMap(r=>r.sources))];
-  container.innerHTML=`<div class="filters"><div class="field">${ico('Search')}<input id="${prefix}filter" type="search" placeholder="题名、年份或查询编号" aria-label="筛选题录"></div>
+  container.innerHTML=`<div class="filters"><div class="field">${ico('Search')}<input id="${prefix}filter" type="search" placeholder="题名、摘要、年份或编号" aria-label="筛选题录"></div>
+    ${d.levels?levelSelect(prefix+'level'):''}
     ${d.mode==='live'?`<select id="${prefix}kind" aria-label="题录类型"><option value="">全部类型</option><option value="papers">论文</option><option value="patents">专利</option></select>`:''}
     <select id="${prefix}source" aria-label="来源"><option value="">全部来源</option>${names.map(s=>`<option value="${s}">${sources[s]}</option>`).join('')}</select></div>
     <div class="row filterbar"><span class="tiny" id="${prefix}count" role="status"></span>
@@ -125,32 +157,51 @@ function paperList(d,kind='',container=$('#content')){
   function apply(){
     const q=field('filter').value.trim().toLowerCase(), src=field('source').value;
     const pool=field('kind')?.value?d[field('kind').value]:rows;
-    const list=pool.filter(r=>(!src||r.sources.includes(src))&&[r.title,r.year,...r.hits].join(' ').toLowerCase().includes(q));
-    field('count').textContent=`${list.length} / ${rows.length} 条题名线索 · ${d.mode==='demo'?'固定演示排序':'题名关键词匹配排序'}`;
-    field('clearFilters').hidden=!(field('filter').value||src||field('kind')?.value);
+    const level=field('level')?.value;
+    const list=pool.filter(r=>(!level||r.relevance?.level===level)&&(!src||r.sources.includes(src))&&
+      [r.ref,r.title,r.snippet,r.year,...r.hits].join(' ').toLowerCase().includes(q));
+    field('count').textContent=`${list.length} / ${rows.length} 条线索 · ${d.mode==='demo'?'固定示例排序':d.levels?'题名与摘要筛查':'题名关键词匹配排序'}`;
+    field('clearFilters').hidden=!(field('filter').value||src||level||field('kind')?.value);
     field('rows').innerHTML=list.map(entry).join('')||`<div class="no-results">${ico('ScanSearch')}${rows.length?'没有符合筛选条件的题录':'本次检索未返回题录'}</div>`;
   }
   field('clearFilters').onclick=()=>{
     field('filter').value=field('source').value='';
     if(field('kind'))field('kind').value='';
+    if(field('level'))field('level').value='';
     apply();field('filter').focus();
   };
   field('filter').oninput=field('source').onchange=apply;
   if(field('kind')){field('kind').value=kind;field('kind').onchange=apply;}
+  if(field('level'))field('level').onchange=apply;
   apply();
+}
+function screening(s){
+  if(!s)return '';
+  const refs=list=>list.map(k=>`<button class="cite-ref" data-evidence="${esc(k)}" title="查看题录 ${esc(k)}">${esc(k)}</button>`).join('');
+  return `<section class="screening"><div class="row"><h3>技术词复核</h3><b>${esc(s.label)}</b></div>
+    ${s.features.map(g=>`<div class="term-row"><strong>${esc(g.term)}</strong><div>
+      ${g.direct.length?'直接反查 '+refs(g.direct):'<span class="tiny">直接反查未见</span>'}
+      ${g.background.length?'<span>主题参照 '+refs(g.background)+'</span>':''}
+      ${g.caution.length?'<span class="warn">疑似否定 '+refs(g.caution)+'</span>':''}</div></div>`).join('')}
+    ${s.joint.length?'<div>同一题录 '+refs(s.joint)+'</div>':''}
+    <div class="screen-next">${ico('ArrowRight')}<span>${esc(s.next)}</span></div></section>`;
 }
 function ideas(d){
   const demo=d.mode==='demo';
-  return repairEvidence(d.innovation,true)+`<h2>${demo?'公开演示思路':'候选与反查'}</h2><div class="tiny">${esc(d.origin)} · ${demo?'流程示例，不能替代演示说明':'候选假设，尚未实验验证'}</div>`+
+  return repairEvidence(d.innovation,true)+`<h2>${demo?'公开演示思路':'候选与反查'}</h2><div class="tiny">${esc(d.origin)} · ${demo?'流程示例，不能替代原文核验':'候选假设，尚未实验验证'}</div>`+
     d.ideas.map((v,i)=>{
       const hits=d.trace.filter(t=>v.hits?.includes(t.id));
+      const checks=hits.filter(patentQuery);
+      const patentCount=checks.length&&checks.every(t=>t.error)?'专利未查成':
+        `专利 ${v.review?.patents} 条${checks.some(t=>t.error)?'（部分来源）':''}`;
       const candidates=d.papers.concat(d.patents).filter(r=>r.hits.some(h=>v.hits?.includes(h)));
       return `<article class="item"><div class="cap">思路 0${i+1}</div><h2>${esc(v.title)}</h2>
-        ${v.review?`<p class="hit-count">直接反查：论文 ${v.review.papers} 条 · 专利 ${v.review.patents} 条 · <span class="${v.review.failures?'warn':''}">失败 ${v.review.failures} 次</span></p>`:''}
-        <p><b>反证与限制：</b>${esc(v.risk)}</p><p><b>验证方案：</b>${esc(v.test)}</p>
+        ${v.review?`<p class="hit-count">直接反查：论文 ${v.review.papers} 条 · ${patentCount} · <span class="${v.review.failures?'warn':''}">失败 ${v.review.failures} 次</span></p>`:''}
+        ${screening(v.screen)}<p><b>反证与限制：</b>${esc(v.risk)}</p><p><b>验证方案：</b>${esc(v.test)}</p>
         <div class="query">${esc(v.query)}</div><div class="tiny">${hits.map(t=>`${t.id} ${sources[t.source]} · ${esc(t.error||t.count+' 条')}`).join('　')}</div>
-        <div class="links">${external('https://patents.google.com/?q='+encodeURIComponent(v.query),'复查专利')}
-        ${external('https://search.crossref.org/?q='+encodeURIComponent(v.query),'复查论文')}</div>
+        <div class="links">${reviewButton(d,i)}${external('https://patents.google.com/?q='+encodeURIComponent(v.query),'复查专利')}
+        ${external('https://search.crossref.org/?q='+encodeURIComponent(v.query),'复查论文')}
+        ${!demo&&!portable&&!state.companion?`<button class="link" data-investigate="${i}">${ico('ScanSearch')}多库反查</button>`:''}</div>
         ${hits.length?`<details><summary>反查返回的题名（${candidates.length}）</summary>${candidates.map(entry).join('')||'无可核对的返回记录。'}</details>`:''}</article>`;
     }).join('')+`<div class="note">${demo?'公开演示不包含内部实验或专利材料。':'题名不能代替专利权利要求或全文比对。'}自动检索未命中不能证明首创。</div>`;
 }
@@ -163,9 +214,18 @@ function experiments(d){
     <div class="section"><p>所有数字均为固定演示值，用于检查排序、选中态和报告导出；不能外推到真实实验、模型性能或专利性。</p></div>`;
 }
 function trace(d,failedOnly=false){
-  const header=`<div class="row trace-head"><span class="tiny">${d.mode==='demo'?'公开演示':'本次联网'} · ${d.raw} 条返回</span>
+  const header=`<div class="row trace-head"><span class="tiny">${d.mode==='demo'?'历史记录':'本次联网'} · ${d.raw} 条返回</span>
     <div class="seg"><button data-trace="all">全部 ${d.trace.length}</button><button data-trace="failed">失败 ${d.failures}</button></div></div>`;
-  dialog('查询明细',header+d.trace.map(t=>`<div class="item trace-row"><div class="row"><h3>${esc(t.id)} · ${sources[t.source]}</h3><span class="${t.error?'warn':'accent'}">${esc(t.error||t.count+' 条')}</span></div><div>${esc(t.reason)}</div><div class="query">${esc(t.query)}</div></div>`).join('')+
+  const backups=new Set(d.trace.map(t=>t.fallback).filter(Boolean));
+  const rows=d.trace.map((t,i)=>{
+    const backup=t.fallback&&d.trace.find(r=>r.id===t.fallback);
+    const recheck=t.error&&patentQuery(t)&&!backups.has(t.id)&&d.mode==='live'&&!portable&&!state.companion&&!state.offline;
+    return `<div class="item trace-row"><div class="row"><h3>${esc(t.id)} · ${sources[t.source]}</h3><span class="${t.error?'warn':'accent'}">${esc(t.error||t.count+' 条')}</span></div><div>${esc(t.reason)}</div><div class="query">${esc(t.query)}</div>
+      ${t.firstError?`<div class="tiny">首次 ${esc(t.firstError)} · ${t.error?'重试仍失败':'重试成功'}</div>`:''}
+      ${backup?`<div class="tiny">${esc(backup.id)} · ${sources[backup.source]} 补查：${esc(backup.error||backup.count+' 条')}</div>`:''}
+      ${recheck?`<div class="links"><button class="outline" data-recheck="${i}">${ico('RotateCcw')}单独补查专利</button><span class="tiny">Semantic Scholar · Europe PMC · 不调用模型</span></div>`:''}</div>`;
+  });
+  dialog('查询明细',header+rows.join('')+
     (d.mode==='live'?`<div id="traceEvents"><h2>运行记录</h2>${eventLog(d.events)}</div>`:'')+'<p id="noFailures" class="empty" hidden>没有失败的查询。</p>');
   function filter(failed){
     document.querySelectorAll('[data-trace]').forEach(b=>{
@@ -177,6 +237,12 @@ function trace(d,failedOnly=false){
     $('#noFailures').hidden=!failed||!!d.failures;
   }
   document.querySelectorAll('[data-trace]').forEach(b=>b.onclick=()=>filter(b.dataset.trace==='failed'));
+  document.querySelectorAll('[data-recheck]').forEach(b=>b.onclick=()=>{
+    const t=d.trace[+b.dataset.recheck];
+    $('#modal').close();
+    $('#deep').click();
+    document.dispatchEvent(new CustomEvent('investigate',{detail:{topic:t.query,onlyPatents:true}}));
+  });
   filter(failedOnly);
 }
 function eventLog(events){
@@ -188,9 +254,9 @@ function side(d){
     {title:'识别课题',detail:d.keywords},
     {title:'论文检索',detail:`${d.papers.length} 个去重题名，含候选反查。`},
     {title:'候选生成',detail:`${d.origin} · ${d.ideas.length} 条思路。`},
-    {title:'专利反查',detail:`自动返回 ${d.patents.length} 条专利线索。`,warn:d.trace.some(t=>['patents','epmc'].includes(t.source)&&t.error)},
+    {title:'专利反查',detail:`自动返回 ${d.patents.length} 条专利线索。`,warn:d.trace.some(t=>patentQuery(t)&&t.error)},
     {title:'整理报告',detail:`共 ${d.trace.length} 次查询，${d.failures} 次失败。`,warn:fail}];
-  $('#side').innerHTML=`<div class="row sidehead"><h2>${ico('Activity')}${d.mode==='demo'?'公开演示 · ':''}执行记录</h2>${fail?`<button class="link warn" id="showFailures" title="只看失败查询">${ico('TriangleAlert')}${d.failures} 次失败${ico('ChevronRight')}</button>`:`<span class="label">${ico('CircleCheck')}已完成</span>`}</div>
+  $('#side').innerHTML=`<div class="row sidehead"><h2>${ico('Activity')}${d.mode==='demo'?'演示 · ':''}执行记录</h2>${fail?`<button class="link warn" id="showFailures" title="只看失败查询">${ico('TriangleAlert')}${d.failures} 次失败${ico('ChevronRight')}</button>`:`<span class="label">${ico('CircleCheck')}已完成</span>`}</div>
     <div class="coverage"><div class="row tiny"><span>查询成功 ${d.trace.length-d.failures} / ${d.trace.length}</span><span>${fail?'检索不完整':'请求已完成'}</span></div>
       <div class="coverage-line">${d.trace.map(t=>`<i class="${t.error?'miss':''}" title="${esc(t.id)} · ${sources[t.source]} · ${esc(t.error||t.count+' 条')}"></i>`).join('')}</div></div>
     <ol class="steps">${events.map(e=>`<li><div class="node ${e.warn?'warn':''}">${ico(e.warn?'CircleAlert':'Check')}</div><div><h3>${esc(e.title)}</h3><p>${esc(e.detail)}</p></div></li>`).join('')}</ol>
@@ -202,7 +268,7 @@ function render(d,tab='overview',kind=''){
   state.data=d; state.tab=tab;
   const demo=d.mode==='demo';
   const href=demo?`/api/demo/report?margin=${d.margin}`:`/api/jobs/${state.job}/report`;
-  $('#heading').innerHTML=`<div><h1>${demo?'研究 Agent 公开演示':esc(d.topic)}</h1><div class="subline"><span class="label">${ico(demo?'Database':'Globe2')}${demo?'固定回放':'联网结果'}</span><span>${ico('Clock3')}${demo?'公开演示':stamp(d.utc)}</span><span>${esc(d.origin)}</span></div></div>
+  $('#heading').innerHTML=`<div><h1>${demo?'研究 Agent 公开演示':esc(d.topic)}</h1><div class="subline"><span class="label">${ico(demo?'Database':'Globe2')}${demo?'公开演示':'联网结果'}</span><span>${ico('Clock3')}${demo?'合成示例':stamp(d.utc)}</span><span>${esc(d.origin)}</span></div></div>
     <a id="download" class="button" title="下载 Markdown 报告" aria-label="下载报告" href="${href}" download>${ico('Download')}<span>下载报告</span></a>`;
   if(state.offline)$('#download').remove();
   const tabs=[['overview','Layers3','研究概览'],['papers','BookOpen','相关题录',d.papers.length+d.patents.length],['ideas','Lightbulb','创新与查新',d.ideas.length]];
@@ -219,6 +285,22 @@ $('#layout').onclick=e=>{
   const btn=e.target.closest('button');
   if(!btn)return;
   const go=btn.dataset.go;
+  if(btn.dataset.original!==undefined){openReview(+btn.dataset.original);return;}
+  if(btn.dataset.level){
+    render(state.data,'papers');
+    $('#level').value=btn.dataset.level;$('#level').onchange();$('#level').focus();return;
+  }
+  if(btn.dataset.evidence){
+    const d=state.data,r=d.papers.concat(d.patents).find(x=>x.ref===btn.dataset.evidence);
+    if(r){dialog('题录证据 · '+r.ref,entry(r));if($('#body details'))$('#body details').open=true;}
+    return;
+  }
+  if(btn.dataset.investigate!==undefined){
+    const d=state.data,idea=d.ideas[Number(btn.dataset.investigate)];
+    $('#deep').click();
+    document.dispatchEvent(new CustomEvent('investigate',{detail:{topic:d.keywords||d.topic,idea:idea.query}}));
+    return;
+  }
   if(go==='trace')return trace(state.data,true);
   if(btn.dataset.method)return methodDetails(state.data,btn.dataset.method);
   const tab=btn.dataset.tab||(go==='patents'?'papers':go)||({toStats:'stats',toIdeas:'ideas',toPapers:'papers'})[btn.id];
@@ -475,6 +557,8 @@ async function init(){
     const health=await api('/api/health');
     if(health.app!=='BeyondMuon'||typeof health.companion!=='boolean')throw Error('服务版本不匹配');
     state.companion=health.companion;
+    state.originals=health.originals===true&&!state.companion;
+    state.version=health.version||'9.3';
     $('#settings').hidden=$('#exit').hidden=state.companion;
     if(!state.companion){
       const settings=await api('/api/settings');
@@ -487,5 +571,15 @@ async function init(){
   const rows=await api('/api/jobs');
   state.active=rows.find(r=>r.status==='running')?.id;
   if(state.active)$('#history span').textContent='任务进行中';
+  const key=new URLSearchParams(location.search).get('job');
+  if(key&&state.mode==='demo'){
+    const job=rows.find(r=>r.id===key&&r.status==='done');
+    if(job){
+      mode('live');$('#topic').value=job.topic;await watch(job.id);
+      const n=Number(new URLSearchParams(location.search).get('review'));
+      if(state.originals&&Number.isInteger(n)&&state.data?.ideas[n-1]?.screen)await openReview(n-1);
+    }
+    else error(Error('任务已过期或尚未完成，请查看任务历史。'));
+  }
 }
 const ready=init().catch(error);

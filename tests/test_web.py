@@ -58,6 +58,20 @@ class WebTests(unittest.TestCase):
         handler.reply(200, {'app':'BeyondMuon'})
         self.assertTrue(handler.close_connection)
 
+    def test_public_assets_and_offline_report(self):
+        self.assertEqual(self.request('/api/health')[1]['version'], '9.5')
+        for path in ['/', '/sw.js', '/desk.js', '/topics.js', '/lens.js',
+                     '/lens-ui.js', '/review.mjs', '/review-ui.mjs']:
+            with self.subTest(path=path):
+                code, content = self.request(path)
+                self.assertEqual(code, 200)
+                self.assertNotIn('/radar.js', content)
+        self.assertEqual(self.request('/api/radar')[0], 404)
+        self.assertEqual(self.request('/sample.json')[1]['mode'], 'demo')
+        code, report = self.request('/api/demo/report')
+        self.assertEqual(code, 200)
+        self.assertIn('演示', report)
+
     def test_demo_export_follows_threshold(self):
         code, demo = self.request('/api/demo?margin=0.12')
         self.assertEqual((code, demo['winner']), (200, 'Short'))
@@ -114,11 +128,35 @@ class WebTests(unittest.TestCase):
         self.assertFalse(self.storage.exists())
 
     def test_identify_only_the_same_installation(self):
+        self.assertEqual(self.request('/api/health')[1]['version'], '9.5')
         self.assertTrue(web.same_instance(self.srv.server_port))
         with patch('agent.web.make_server', side_effect=OSError()):
             srv, port = web.locate(self.srv.server_port)
             self.assertIsNone(srv)
             self.assertEqual(port, self.srv.server_port)
+
+    def test_original_must_belong_to_job_and_be_confirmed(self):
+        key = '1234567812345678'
+        row = dict(ref='T01',url='https://api.semanticscholar.org/graph/v1/patent/US1234567A1?fields=title',
+                   sources=['s2pat'],title='Graph')
+        self.srv.jobs.entries[key] = dict(status='done',events=[],result=dict(papers=[],patents=[row]))
+        endpoint = '/api/reading/original'
+        cached = '/api/reading/originals?job='+key
+        payload = dict(job=key,ref='T01',confirmed=True)
+        with patch('agent.reading.fetch',return_value=b'{"ucid":"US1234567A1","claims":"1. An example method."}') as fetch:
+            self.assertEqual(self.request(cached),(200,[]))
+            for wrong in [dict(confirmed=1),dict(job='a'*16),dict(ref='P02'),dict(url='https://example.com'),dict(model={})]:
+                self.assertEqual(self.request(endpoint,{**payload,**wrong})[0],400)
+            fetch.assert_not_called()
+            code, doc = self.request(endpoint,payload)
+            self.assertEqual(code,200)
+            self.assertEqual(doc['code'],'US1234567A1')
+            self.assertEqual(self.request(endpoint,payload),(200,doc))
+            self.assertEqual(self.request(cached),(200,[doc]))
+            self.assertEqual(fetch.call_count,1)
+            self.assertNotIn('claims',row)
+            self.assertEqual(self.request('/api/reading/forget',dict(job=key,ref='T01'))[0],200)
+            self.assertEqual(self.request(cached),(200,[]))
 
     def test_an_unrelated_listener_does_not_block_launch(self):
         with patch('agent.web.same_instance', return_value=False):
@@ -141,6 +179,8 @@ class WebTests(unittest.TestCase):
         self.assertFalse(web.same_instance(desktop.server_port, companion=True))
         self.assertIs(self.request('/api/health')[1]['companion'], True)
         self.assertEqual(self.request('/api/settings')[0], 403)
+        self.assertEqual(self.request('/api/reading/original',{})[0],403)
+        self.assertEqual(self.request('/api/reading/originals?job='+'b'*16)[0],403)
         for path in ('/api/settings/save', '/api/settings/clear', '/api/exit'):
             self.assertEqual(self.request(path, {})[0], 403)
         job = {'topic':'companion graph'}

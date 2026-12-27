@@ -12,14 +12,18 @@ import threading
 import webbrowser
 from urllib.parse import parse_qs, urlsplit
 
-from . import reading, reporting, research, sources, vault
+from . import originals, reading, reporting, research, sources, topics, vault
 
 UI = Path(__file__).resolve().parent / 'ui'
 # A running pre-profile server must not be mistaken for an upgraded installation.
-INSTANCE = hashlib.sha256((str(UI) + ':reading-v8.0').encode()).hexdigest()[:20]
+VERSION = '9.5'
+INSTANCE = hashlib.sha256((str(UI) + ':patent-v' + VERSION).encode()).hexdigest()[:20]
 FILES = {'/': ('workbench.html', 'text/html'), '/style.css': ('style.css', 'text/css'),
          '/reading.css': ('reading.css','text/css'), '/evidence.js': ('evidence.js','text/javascript'),
+         '/lens.js': ('lens.js','text/javascript'), '/lens-ui.js': ('lens-ui.js','text/javascript'),
+         '/review.mjs': ('review.mjs','text/javascript'), '/review-ui.mjs': ('review-ui.mjs','text/javascript'),
          '/desk.js': ('desk.js','text/javascript'),
+         '/topics.js': ('topics.js','text/javascript'),
          '/manifest.webmanifest': ('manifest.webmanifest', 'application/manifest+json'),
          '/sw.js': ('sw.js', 'text/javascript'), '/icon-192.png': ('icon-192.png', 'image/png'),
          '/icon-512.png': ('icon-512.png', 'image/png'),
@@ -27,13 +31,61 @@ FILES = {'/': ('workbench.html', 'text/html'), '/style.css': ('style.css', 'text
          '/app.js': ('app.js', 'text/javascript'), '/icons.js': ('icons.js', 'text/javascript')}
 
 
+def health(companion):
+    return dict(app='BeyondMuon', version=VERSION, instance=INSTANCE,
+                companion=companion, originals=not companion)
+
+
 class Jobs:
     def __init__(self, companion=False):
         self.settings = None if companion else vault.current_user()
         self.reading = None if companion else reading.Shelf()
+        self.topics = None if companion else topics.Library()
         self.lock = threading.Lock()
         self.entries = {}
+        self.documents = {}
+        self.loading = set()
         self.stop = None
+
+    def _completed(self, key):
+        job = self.entries.get(key) if isinstance(key, str) else None
+        if not job or job['status'] != 'done' or self.settings is None:
+            raise reading.Problem('任务已过期或尚未完成。')
+        return job['result']
+
+    def originals(self, key):
+        with self.lock:
+            self._completed(key)
+            return list(self.documents.get(key, {}).values())
+
+    def original(self, key, ref, raw=None, *, forget=False):
+        with self.lock:
+            data = self._completed(key)
+            row = next((r for r in data['papers']+data['patents'] if r['ref']==ref), None)
+            if not row:
+                raise reading.Problem('此编号不在本次任务中。')
+            docs = self.documents.setdefault(key, {})
+            if key in self.loading:
+                raise reading.Problem('本任务已有原文在读取，请稍后再试。')
+            if forget:
+                docs.pop(ref, None)
+                return {'removed':ref}
+            if ref in docs:
+                if raw is not None:
+                    raise reading.Problem('请先移除旧材料再导入。')
+                return docs[ref]
+            if len(docs)>=8:
+                raise reading.Problem('每个任务最多保留 8 份原文，请先移除一份。')
+            self.loading.add(key)
+        try:
+            doc = originals.resolve(row, raw)
+            with self.lock:
+                self._completed(key)
+                docs[ref] = doc
+                return doc
+        finally:
+            with self.lock:
+                self.loading.discard(key)
 
     def history(self):
         with self.lock:
@@ -57,7 +109,9 @@ class Jobs:
             if any(e['status'] == 'running' for e in self.entries.values()):
                 return None
             if len(self.entries) >= 12:
-                self.entries.pop(next(iter(self.entries)))
+                expired = next(iter(self.entries))
+                self.entries.pop(expired)
+                self.documents.pop(expired, None)
             key = secrets.token_hex(8)
             self.stop = threading.Event()
             entry = dict(id=key, topic=topic, status='running', events=[], result=None,
@@ -122,14 +176,16 @@ class Handler(BaseHTTPRequestHandler):
             url = urlsplit(self.path)
             path = url.path
             companion = jobs.settings is None
-            if companion and (path.startswith(('/api/settings', '/api/reading/')) or path == '/api/exit'):
+            if companion and (path.startswith(('/api/settings', '/api/reading/','/api/topics/')) or path == '/api/exit'):
                 return self.reply(403, {'error': '手机服务不提供桌面管理操作'})
             if post:
                 size = int(self.headers.get('Content-Length', 0))
-                if path == '/api/reading/pdf':
-                    if self.headers.get_content_type() != 'application/pdf' or not 0 < size <= 12*1024*1024:
+                if path in ('/api/reading/pdf','/api/reading/original-pdf'):
+                    if self.headers.get_content_type() != 'application/pdf' or not 0 < size <= originals.PDF_LIMIT:
                         return self.reply(400, {'error':'请选用 12 MB 以内的 PDF。'})
                     self.connection.settimeout(25)
+                    if path.endswith('/original-pdf'):
+                        return self.reply(200,jobs.original(self.headers.get('X-Job'),self.headers.get('X-Ref'),self.rfile.read(size)))
                     return self.reply(200, jobs.reading.pdf(self.rfile.read(size), self.headers.get('X-Study', '')))
                 if self.headers.get_content_type() != 'application/json' or not 0 < size <= 12000:
                     return self.reply(400, {'error': '请求格式或长度有误'})
@@ -138,6 +194,14 @@ class Handler(BaseHTTPRequestHandler):
                     return self.reply(400, {'error': '参数格式无效'})
                 if companion and data.get('model'):
                     return self.reply(403, {'error': '手机服务只允许规则检索'})
+                if path.startswith('/api/topics/'):
+                    return self.reply(200,jobs.topics.dispatch(path.split('/')[-1],data,jobs.reading))
+                if path in ('/api/reading/original','/api/reading/forget'):
+                    forget = path.endswith('/forget')
+                    fields = {'job','ref'} if forget else {'job','ref','confirmed'}
+                    if set(data)!=fields or (not forget and data['confirmed'] is not True):
+                        raise reading.Problem('请确认本次操作及来源编号。')
+                    return self.reply(200,jobs.original(data['job'],data['ref'],forget=forget))
                 if path.startswith('/api/reading/'):
                     return self.reply(200, jobs.reading.run(path.split('/')[-1], data, jobs.settings))
                 if path == '/api/settings/save':
@@ -156,10 +220,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, (UI / name).read_bytes(), mime)
             elif path == '/sample.json':
                 return self.reply(200, research.replay())
+            elif path == '/api/reading/originals':
+                return self.reply(200,jobs.originals(parse_qs(url.query).get('job',[''])[0]))
+            elif path == '/api/topics/list':
+                return self.reply(200,jobs.topics.listing())
             elif path == '/v5.json':
                 return self.reply(200, research.public_lab())
             elif path == '/api/health':
-                return self.reply(200, dict(app='BeyondMuon', instance=INSTANCE, companion=companion))
+                return self.reply(200, health(companion))
             elif path == '/api/settings':
                 return self.reply(200, jobs.settings.public())
             elif path == '/api/jobs':
@@ -180,6 +248,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, {'error': '未找到页面或任务已过期'})
         except (vault.ProfileError, reading.Problem) as exc:
             return self.reply(400, {'error': str(exc)})
+        except OSError:
+            return self.reply(500, {'error':'本机文件读写失败，请检查目录权限。'})
         except (TypeError, AttributeError, ValueError, OverflowError) as exc:
             msg = str(exc) if type(exc) is ValueError and str(exc).startswith(('请', '模型')) else '请检查输入参数'
             return self.reply(400, {'error': msg})
@@ -205,8 +275,7 @@ def same_instance(port, companion=False):
     try:
         conn.request('GET', '/api/health')
         response = conn.getresponse()
-        expected = dict(app='BeyondMuon', instance=INSTANCE, companion=companion)
-        return response.status == 200 and json.loads(response.read(1024)) == expected
+        return response.status == 200 and json.loads(response.read(1024)) == health(companion)
     except (OSError, ValueError, HTTPException):
         return False
     finally:
@@ -238,8 +307,10 @@ def main():
     url = f'http://127.0.0.1:{port}/'
     print('BeyondMuon USB |' if args.companion else 'BeyondMuon |', url, flush=True)
     if not args.no_browser:
-        webbrowser.open(url if args.companion else url+'#deep')
+        webbrowser.open(url if args.companion else url+'?topics=1#deep')
     if server:
+        if not args.companion:
+            threading.Thread(target=server.jobs.topics.watch,daemon=True).start()
         print('Keep this window open. Press Ctrl+C to stop the local server.', flush=True)
         with server:
             try:

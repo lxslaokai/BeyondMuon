@@ -24,8 +24,9 @@ class SourcesTests(unittest.TestCase):
     def test_papers_and_patents_retain_identifiers(self):
         with patch.object(sources, 'fetch', return_value=b'{"message":{"items":[{"title":["Search"],"DOI":"10.1/abc"}]}}'):
             self.assertEqual(sources.search('crossref', 'search')[0][1], 'https://doi.org/10.1/abc')
-        with patch.object(sources, 'fetch', return_value=b'{"results":{"cluster":[{"result":[{"id":"patent/US123/en","patent":{"title":"Graph"}}]}]}}'):
-            self.assertEqual(sources.search('patents', 'graph')[0][1], 'https://patents.google.com/patent/US123/en')
+        with patch.object(sources, 'fetch', return_value=b'{"data":[{"ucid":"US123456A1","title":"Graph"}]}') as get:
+            self.assertIn('/patent/US123456A1?', sources.search('patents','graph')[0][1])
+            self.assertNotIn('google',get.call_args.args[0])
 
     def test_non_results_stay_errors(self):
         with patch.object(sources, 'fetch', return_value=b'<html>blocked</html>'):

@@ -4,14 +4,14 @@ import json
 import re
 from threading import Lock
 import time
-from urllib.error import HTTPError
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
 from . import scout
 
 LABELS = {'arxiv': 'arXiv', 'crossref': 'Crossref', 'patents': 'Google Patents',
-          'epmc': 'Europe PMC · 专利', 'github': 'GitHub'}
+          'epmc': 'Europe PMC · 专利', 's2pat': 'Semantic Scholar · 专利', 'github': 'GitHub'}
 REPO = r'[a-zA-Z0-9][a-zA-Z0-9-]{0,38}/[a-zA-Z0-9_.-]{1,100}'
 _arxiv_lock = Lock()
 _arxiv_after = 0.
@@ -39,12 +39,23 @@ def fetch(url):
 def reason(exc):
     if isinstance(exc, HTTPError):
         return f'HTTP {exc.code} ' + {401: '鉴权失败', 403: '访问受限', 404: '资源不存在',
-                                      429: '请求限流', 503: '服务暂不可用'}.get(exc.code, '请求失败')
-    if isinstance(exc, TimeoutError):
+                                      429: '请求限流', 500: '检索服务内部错误', 502: '网关错误',
+                                      503: '服务暂不可用', 504: '网关超时'}.get(exc.code, '请求失败')
+    if timed_out(exc):
         return '请求超时'
     if isinstance(exc, OSError):
         return '网络连接失败'
     return '响应格式无效'
+
+
+def timed_out(exc):
+    return isinstance(exc, TimeoutError) or (isinstance(exc, URLError) and isinstance(exc.reason, TimeoutError))
+
+
+def retryable_search(exc):
+    if isinstance(exc, HTTPError):
+        return exc.code in (500, 502, 503, 504) and not (exc.headers and exc.headers.get('Retry-After'))
+    return timed_out(exc)
 
 
 class _Meta(HTMLParser):
@@ -87,6 +98,6 @@ def search(source, query):
             time.sleep(max(0., _arxiv_after - time.monotonic()))
             _arxiv_after = time.monotonic() + 3.2
             return list(scout.arxiv(query, get=fetch))
-    if source not in ('crossref', 'patents'):
+    if source not in ('crossref', 's2pat', 'patents'):
         raise ValueError('未知检索源')
-    return list(scout.TOOLS[source](query, get=fetch))
+    return list(scout.TOOLS['s2pat' if source=='patents' else source](query, get=fetch))
