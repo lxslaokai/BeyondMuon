@@ -1,8 +1,18 @@
-# BeyondMuon · Research Agent / 公开版
+# BeyondMuon · 研究 Agent
 
-本分支从原作者公开版本出发整理通用 Agent。保留原作者代码及其许可声明，软件演示只用合成数据。公开整理提交不冒充原始开发历史。
+[相关工作与进展](related_work.md) · [项目报告与复现步骤](report.md) · [桌面端源码](agent/) · [安卓端源码](android/) · [自动化测试](tests/)
 
-运行：`python -X utf8 -m agent.web --no-browser`。测试：`python -X utf8 -m unittest discover -s tests`。
+第二批课程公开版包含桌面端 V9.5 和安卓端 V9.3 的通用功能。可从论文题录进入原文核对，记录失败来源和反例，再导出报告。公开提交按功能整理，演示使用合成数据。
+
+## 快速体验
+
+在本分支根目录使用 Python 3.11 或更新版本运行以下命令，打开终端显示的地址，选择“离线演示”。按 Ctrl+C 结束服务。
+
+```bash
+python -X utf8 -m agent.web --no-browser --port 0
+```
+
+离线示例无需训练环境或 API 密钥。联网搜索只使用可公开的检索词。原作者的训练项目说明保留在下方，相关依赖和 GPU 要求适用于训练任务。
 
 ---
 
