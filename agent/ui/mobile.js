@@ -149,7 +149,7 @@
   }
   function account(){
     if(portable){
-      view.innerHTML=`<h1 class="m-title">我的</h1><h2>BeyondMuon V6.1.1 · 随身阅读版</h2>
+      view.innerHTML=`<h1 class="m-title">我的</h1><h2>BeyondMuon V10.2 · 随身阅读版</h2>
         ${row('library','BookOpen','课程文献库')}${row('lab','FlaskConical','实验室')}${row('ideas','Lightbulb','创新与查新')}${deviceCheck()}`;
       return;
     }
@@ -158,7 +158,7 @@
       ${state.companion?'<p class="tiny m-sub">手机专用服务 · 仅使用本地规则</p>':row('settings','Settings2','模型设置',state.model.enabled?state.model.name:'本地规则 · 未启用模型')}`}
       ${deviceCheck()}
       ${section('应用与离线资料','<div id="installInfo"></div>')}
-      ${row('desktop','Monitor','桌面视图')}<p class="tiny m-sub">BeyondMuon V6.1.1 · 任务仅在本次服务期间保留</p>`;
+      ${row('desktop','Monitor','桌面视图')}<p class="tiny m-sub">BeyondMuon V10.2 · 任务仅在本次服务期间保留</p>`;
     updateInstall();
     if(!state.offline)checkService();
   }

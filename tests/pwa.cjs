@@ -55,6 +55,7 @@ async function verify(companion){
     const {installabilityErrors}=await session.send('Page.getInstallabilityErrors');
     assert.deepEqual(installabilityErrors,[]);
     await tap('我的');
+    assert.match(await page.innerText('#mobileView'),/BeyondMuon V10\.2/);
     await page.getByText('离线资料已就绪',{exact:true}).waitFor();
     assert.equal(await page.locator('[data-action=settings]').count(),companion?0:1);
     await tap('AI 研究');
