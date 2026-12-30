@@ -104,6 +104,8 @@ async function test(){
   await reply(0,{type:'status',key:'session'});
   await p.fill('#webQuery','matrix iteration demo');await tap('#webRun');
   const six=Array.from({length:6},(_,i)=>({title:`Synthetic matrix iteration study ${i+1}`,year:'2024',venue:'Fixture',doi:`10.1234/demo-${i+1}`}));
+  // The previous message can still be the failed beta search until the new port event arrives.
+  await p.waitForFunction(()=>window.sent.at(-1)?.query==='matrix iteration demo');
   const search=await wait('search');await reply(search.id,{type:'results',papers:six});
   await tap('#aiRun');const request=await wait('report');assert.equal(request.snapshot,search.id);
   const leads=[1,2,6].map(paper=>({paper,text:`模拟建议 ${paper}：查阅原文，核对矩阵归一化方式、迭代次数和收敛条件。`}));
