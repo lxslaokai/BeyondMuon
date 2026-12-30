@@ -82,6 +82,17 @@ async function test(){
     const download=p.waitForEvent('download');await p.click('#ivExport');const md=readFileSync(await (await download).path(),'utf8');
     assert.match(md,/批次记录/);assert.match(md,/503/);assert.match(md,/交叉比对/);assert.doesNotMatch(md,/secret fixture details|abababababababab/);
     console.log('PASS: preview without POST, mixed 503, failed-only retry, multi-source comparison, exact claim and excerpt context, Markdown, five widths.');
+    await p.click('[data-iv-tab=mechanism]');await p.waitForSelector('#mcPair');
+    assert.match(await p.innerText('#ivMechanism'),/P01/);assert.match(await p.innerText('#ivMechanism'),/T01/);
+    await p.click('[data-vote=comparable]');await p.click('[data-iv-tab=cross]');await p.click('[data-iv-tab=mechanism]');
+    assert.equal(await p.getAttribute('[data-vote=comparable]','aria-pressed'),'true');
+    for(const terms of ['neighbor sampling','gated encoder\nneighbor sampling']){
+      await p.click('#reviewEdit');await p.fill('#reviewTerms',terms);await p.click('#reviewApply');
+      if(terms==='neighbor sampling')assert.equal(await p.locator('#mcPair').count(),0);
+    }
+    assert.equal(await p.getAttribute('[data-vote=pending]','aria-pressed'),'true');
+    assert.equal(posts.length,4);await p.click('[data-iv-tab=cross]');
+    console.log('PASS: manual decisions survive view changes, reset after term edits, no extra requests.');
     for(const close of [false,true]){
       await p.click('#batchOpen');await p.waitForSelector('#batchStart');const before=posts.length;
       assert.ok((await selected()).length>=2);

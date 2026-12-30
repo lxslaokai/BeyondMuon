@@ -7,7 +7,8 @@ const button=(id,icon,text,kind='link')=>`<button id="${id}" class="${kind}">${i
 
 export async function openReview(data,job,index,analysis=false){
   const idea=data.ideas[index];
-  if(!sessions.has(idea))sessions.set(idea,{terms:draft(idea),errors:{},filter:'',ref:'',query:''});
+  if(!sessions.has(idea))sessions.set(idea,{terms:draft(idea),errors:{},filter:'',ref:'',query:'',
+    ivTab:state.mechanism&&new URLSearchParams(location.search).get('mechanism')==='1'?'mechanism':'compare'});
   const s=sessions.get(idea),rows=scope(data,idea),failed=idea.screen.failed;
   if(!s.groups){try{s.groups=Lens.parse(s.terms);}catch{s.groups=[];}}
   dialog('原文复核',`<div id="reviewPanel"><p class="tiny" role="status">正在读取本机材料…</p></div>`);
@@ -27,6 +28,10 @@ export async function openReview(data,job,index,analysis=false){
   for(const ref of docs.keys())delete s.errors[ref];
   function calculate(){
     results=rows.map(row=>review(row,docs.get(row.ref),s.groups));
+    if(s.mechanism){
+      const fingerprint=JSON.stringify([s.groups,results.filter(r=>r.doc).map(r=>[r.row.ref,r.doc.at,r.doc.digest,r.doc.code,r.doc.url])]);
+      if(fingerprint!==s.mechanism.fingerprint)delete s.mechanism;
+    }
     totals=summary(results,s.groups);
     if(!s.ref)s.ref=(totals.read[0]||results[0])?.row.ref||'';
     current=results.find(r=>r.row.ref===s.ref);

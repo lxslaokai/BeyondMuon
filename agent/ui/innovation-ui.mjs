@@ -3,6 +3,8 @@ import {review} from './review.mjs';
 
 const tabs=[['compare','ScanSearch','差异与反证'],['draft','NotebookPen','修改与论证'],['trial','FlaskConical','判别实验']];
 if(state.batch)tabs.splice(1,0,['cross','Layers3','交叉比对']);
+const mechanism=state.mechanism?await import('./mechanism-ui.mjs').catch(()=>null):null;
+if(mechanism)tabs.splice(2,0,['mechanism','Network','机制对照']);
 const option=(id,title,selected)=>`<option value="${esc(id)}" ${id===selected?'selected':''}>${esc(title)}</option>`;
 const list=items=>`<ol>${items.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`;
 const action=(id,icon,text,kind='link')=>`<button type="button" class="${kind}" id="${id}">${ico(icon)}${text}</button>`;
@@ -98,7 +100,8 @@ function editor(m){
 export function mount(root,input,s,index,showSource,mark){
   const get=sel=>root.querySelector(sel);
   const settings=s.hypothesis??={};
-  let m,proofs;
+  let m,proofs,alignment;
+  const aligned=()=>alignment??=mechanism.prepare(m,s);
   function quote(h,caution=''){
     if(!h)return '';
     const n=proofs.push({h,u:m.focus})-1;
@@ -106,6 +109,7 @@ export function mount(root,input,s,index,showSource,mark){
       ${caution?`<b class="warn">${caution}</b>`:''}<span>${mark(h.quote,h.within,h.term.length)}</span></div>`;
   }
   function draw(tab=s.ivTab||'compare'){
+    if(tab==='mechanism'&&!mechanism)tab='compare';
     s.ivTab=tab;proofs=[];m=analyze({...input,settings});
     root.innerHTML=`<div class="iv-content"><div class="iv-status" role="status"><div><h2>${esc(m.headline)}</h2><p>${esc(m.next)}</p></div>
       <div class="iv-count"><strong>${m.read.length} / ${m.results.length}</strong> 可比对　外部 ${m.external.length} 份</div></div>
@@ -113,10 +117,13 @@ export function mount(root,input,s,index,showSource,mark){
       <div class="iv-bar"><div class="iv-tabs" role="group" aria-label="分析视图">${tabs.map(([key,icon,title])=>
         `<button data-iv-tab="${key}" aria-pressed="${key===tab}">${ico(icon)}${title}</button>`).join('')}</div>
         <div>${action('ivSettings','SlidersHorizontal','研究假设')}${action('ivExport','Download','导出分析单')}</div></div>
-      ${tab==='compare'?`<div class="iv-layout">${matrix(m,quote)}${side(m)}</div>`:tab==='cross'?comparison(m,proofs):tab==='draft'?draft(m):trial(m)}
+      ${state.mechanism&&!mechanism?'<p class="warn">机制对照未加载，本次导出不含此项。</p>':''}
+      ${tab==='compare'?`<div class="iv-layout">${matrix(m,quote)}${side(m)}</div>`:tab==='cross'?comparison(m,proofs):tab==='mechanism'?mechanism.panel(aligned(),proofs,mark,pending(m)):tab==='draft'?draft(m):trial(m)}
       <p class="tiny iv-foot">${boundary} 导出含原句和本页假设。</p></div>`;
     const select=get('#ivCompare');
     if(select)select.onchange=()=>{settings.focus=select.value;draw();get('#ivCompare').focus({preventScroll:true});};
+    const pair=get('#mcPair');
+    if(pair)pair.onchange=()=>{aligned().session.index=+pair.value;draw();get('#mcPair').focus({preventScroll:true});};
   }
   function apply(){
     const val=id=>get('#iv'+id).value.trim();
@@ -124,7 +131,7 @@ export function mount(root,input,s,index,showSource,mark){
     if(threshold&&minimum(metric,threshold)===null){
       get('#ivError').textContent='请填写主指标，并将最低改善幅度设为正数。';return;
     }
-    if(settings.base!==val('Base'))delete settings.focus;
+    if(settings.base!==val('Base')){delete settings.focus;delete s.mechanism;alignment=null;}
     Object.assign(settings,{actions:Object.fromEntries(m.groups.map(([word],i)=>[word,val('Action'+i)])),base:val('Base'),
       metric,threshold,direction:val('Direction'),condition:val('Condition'),effect:val('Effect')});
     draw();get('#ivSettings').focus();
@@ -133,7 +140,7 @@ export function mount(root,input,s,index,showSource,mark){
   function context(button){
     const {h,u}=proofs[+button.dataset.proof];
     const ctx=document.createElement('div');ctx.id='ivContext';
-    ctx.innerHTML=`<div class="rv-tools">${action('ivBack','ChevronLeft',s.ivTab==='cross'?'返回交叉比对':'返回差异表')}<b>${esc(u.ref+' · '+h.label)}</b></div>
+    ctx.innerHTML=`<div class="rv-tools">${action('ivBack','ChevronLeft',s.ivTab==='mechanism'?'返回机制对照':s.ivTab==='cross'?'返回交叉比对':'返回差异表')}<b>${esc(u.ref+' · '+h.label)}</b></div>
       <h3>${esc(u.r.row.title)}</h3><p class="rv-text">${mark(h.text,h.start,h.term.length)}</p>`;
     const pos=$('#modal').scrollTop;
     restore=()=>{ctx.remove();get('.iv-content').hidden=false;button.focus({preventScroll:true});$('#modal').scrollTop=pos;};
@@ -145,12 +152,18 @@ export function mount(root,input,s,index,showSource,mark){
     if(b.dataset.ivTab){draw(b.dataset.ivTab);get('[data-iv-tab][aria-pressed=true]').focus({preventScroll:true});return;}
     if(b.dataset.unit){settings.focus=b.dataset.unit;draw('compare');get('#ivCompare').focus();return;}
     if(b.dataset.proof!==undefined)return context(b);
+    if(b.dataset.vote){
+      const {view,session}=aligned(),id=view.pairs[session.index].id;
+      if(b.dataset.vote==='pending')session.votes.delete(id);else session.votes.set(id,b.dataset.vote);
+      draw();get('[data-vote][aria-pressed=true]').focus({preventScroll:true});return;
+    }
     if(b.id==='ivBack')return restore();
     if(b.id==='ivSettings'){root.innerHTML=editor(m);get('#ivBase').focus();return;}
     if(b.id==='ivCancel'){draw();get('#ivSettings').focus();return;}
     if(b.id==='ivApply')return apply();
     if(b.id==='ivExport'){
-      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([report(m)],{type:'text/markdown;charset=utf-8'}));
+      const extra=mechanism?'\n'+aligned().export():'';
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([report(m),extra],{type:'text/markdown;charset=utf-8'}));
       a.download=`BeyondMuon-创新与反证-${input.example?'合成示例':index+1}.md`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
     }
   };
@@ -160,13 +173,19 @@ export function mount(root,input,s,index,showSource,mark){
 // The example goes through the same original-text scanner, never through the job or upload APIs.
 export function example(){
   dialog('创新与反证 · 合成示例',`<div id="reviewPanel"><div class="rv-top"><select id="ivExampleCase" aria-label="权项引用条件">
-    <option value="chain">情形一 · 第 2 项明确引用第 1 项</option><option value="split">情形二 · 两项相互独立</option></select>
+    <option value="chain">情形一 · 第 2 项明确引用第 1 项</option><option value="split">情形二 · 两项相互独立</option>
+    ${mechanism?'<option value="bilingual">情形三 · 中英文异词与触发条件</option>':''}</select>
     <span class="warn">虚构材料，不能作为查新证据</span></div><div id="innovationPanel"></div>
     <details id="ivExampleText"><summary>合成材料原文</summary><p class="rv-text"></p></details></div>`);
   const select=$('#ivExampleCase'),body=$('#ivExampleText');
+  if(mechanism&&new URLSearchParams(location.search).get('mechanism')==='1')select.value='bilingual';
   const mark=(text,at,n)=>esc(text.slice(0,at))+'<mark>'+esc(text.slice(at,at+n))+'</mark>'+esc(text.slice(at+n));
   const show=()=>{body.open=true;body.querySelector('summary').focus();body.scrollIntoView({block:'nearest'});};
   function run(){
+    if(select.value==='bilingual'){
+      const {input,text}=mechanism.example();body.open=false;body.querySelector('p').textContent=text;
+      mount($('#innovationPanel'),input,{ivTab:'mechanism'},0,show,mark);$('#modal').scrollTop=0;return;
+    }
     const linked=select.value==='chain',groups=[['大小筛选'],['分块压缩']];
     const paragraph='读取每个文件的长度，通过大小筛选确定待处理文件。';
     const claims='1. 一种文件处理方法，通过大小筛选确定待处理文件。\n2. '+

@@ -150,7 +150,7 @@ class WebTests(unittest.TestCase):
         self.assertNotEqual(self.request(route,{})[0],200)
 
     def test_identify_only_the_same_installation(self):
-        self.assertEqual(self.request('/api/health')[1]['version'], '10.1')
+        self.assertEqual(self.request('/api/health')[1]['version'], '10.2')
         self.assertTrue(web.same_instance(self.srv.server_port))
         with patch('agent.web.make_server', side_effect=OSError()):
             srv, port = web.locate(self.srv.server_port)
@@ -165,6 +165,13 @@ class WebTests(unittest.TestCase):
         for path in ('/innovation.mjs', '/innovation-ui.mjs', '/batch.mjs', '/batch-ui.mjs'):
             self.assertEqual(self.request(path)[0], 200)
         self.assertEqual(self.request('/api/innovation')[0], 404)
+
+    def test_mechanism_is_desktop_local_only(self):
+        self.assertIs(self.request('/api/health')[1]['mechanism'], True)
+        self.assertIs(web.health(True)['mechanism'], False)
+        for path in ('/mechanism.mjs', '/mechanism-ui.mjs'):
+            self.assertEqual(self.request(path)[0], 200)
+        self.assertEqual(self.request('/api/mechanism')[0], 404)
 
     def test_original_must_belong_to_job_and_be_confirmed(self):
         key = '1234567812345678'

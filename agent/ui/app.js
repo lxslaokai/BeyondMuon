@@ -568,6 +568,7 @@ async function init(){
     state.originals=health.originals===true&&!state.companion;
     state.innovation=state.originals&&health.innovation===true;
     state.batch=state.innovation&&health.batch===true;
+    state.mechanism=state.innovation&&health.mechanism===true;
     state.version=health.version||'9.3';
     $('#settings').hidden=$('#exit').hidden=state.companion;
     if(!state.companion){
