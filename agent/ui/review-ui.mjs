@@ -5,7 +5,7 @@ const sessions=new WeakMap();
 const mark=(text,pos,n)=>esc(text.slice(0,pos))+'<mark>'+esc(text.slice(pos,pos+n))+'</mark>'+esc(text.slice(pos+n));
 const button=(id,icon,text,kind='link')=>`<button id="${id}" class="${kind}">${ico(icon)}${text}</button>`;
 
-export async function openReview(data,job,index){
+export async function openReview(data,job,index,analysis=false){
   const idea=data.ideas[index];
   if(!sessions.has(idea))sessions.set(idea,{terms:draft(idea),errors:{},filter:'',ref:'',query:''});
   const s=sessions.get(idea),rows=scope(data,idea),failed=idea.screen.failed;
@@ -15,6 +15,11 @@ export async function openReview(data,job,index){
   let busy=false,results,current,totals,witnesses=[],docs;
   try{docs=new Map((await api('/api/reading/originals?job='+job)).map(doc=>[doc.ref,doc]));}
   catch(e){root.textContent=e.message;return;}
+  let innovation;
+  if(state.innovation){
+    try{innovation=await import('./innovation-ui.mjs');}
+    catch{analysis=false;}
+  }
   if(!root.isConnected)return;
   for(const ref of docs.keys())delete s.errors[ref];
   function calculate(){
@@ -27,12 +32,14 @@ export async function openReview(data,job,index){
     calculate();
     root.innerHTML=`<div class="rv-top"><select id="reviewIdea" aria-label="选择创新思路">${data.ideas.map((v,i)=>
       `<option value="${i}" ${i===index?'selected':''}>思路 ${i+1}　${esc(v.title)}</option>`).join('')}</select>
-      ${button('reviewEdit','SlidersHorizontal','技术词')}${button('reviewExport','Download','导出复核单','outline')}</div>
+      ${button('reviewEdit','SlidersHorizontal','技术词')}${innovation?button('innovationOpen','Lightbulb','创新与反证','outline'):''}
+      ${button('reviewExport','Download','导出复核单','outline')}</div>
+      ${state.innovation&&!innovation?'<p class="warn">分析模块未加载，请刷新后重试。原文复核仍可用。</p>':''}
       <div id="reviewEditor" hidden><label for="reviewTerms">技术词 · 每行一项，最多 6 项，近义词用 | 分隔</label>
       <textarea class="entry" id="reviewTerms" rows="4" maxlength="2000" spellcheck="false"></textarea>
       <div class="rv-tools">${button('reviewApply','Check','本机比对','primary')}${button('reviewRestore','RotateCcw','原始词')}
       <span class="warn" id="reviewTermError" role="alert"></span></div></div>
-      <div id="reviewSummary"></div>
+      <div id="reviewSummary"></div><div id="innovationPanel" hidden></div>
       <div class="rv-grid"><div class="rv-nav"><div class="rv-filters"><div class="field">${ico('Search')}
       <input id="reviewSearch" type="search" placeholder="题名或编号" aria-label="筛选题名或编号"></div>
       <select id="reviewFilter" aria-label="筛选资料"><option value="">全部</option><option value="P">论文</option>
@@ -42,7 +49,7 @@ export async function openReview(data,job,index){
     get('#reviewTerms').value=s.terms;get('#reviewFilter').value=s.filter;get('#reviewSearch').value=s.query;
     get('#reviewSearch').oninput=e=>{s.query=e.target.value;list(true);};
     get('#reviewFilter').onchange=e=>{s.filter=e.target.value;list(true);};
-    get('#reviewIdea').onchange=e=>{if(!busy)openReview(data,job,+e.target.value);};
+    get('#reviewIdea').onchange=e=>{if(!busy)openReview(data,job,+e.target.value,analysis);};
     get('#reviewTerms').oninput=e=>{s.pending=e.target.value;};
     if(s.pending!==undefined)get('#reviewTerms').value=s.pending;
     if(!s.groups.length)get('#reviewEditor').hidden=false;
@@ -55,7 +62,24 @@ export async function openReview(data,job,index){
       missing.length?`待补查：${missing.join('、')}`:labels[totals.state];
     get('#reviewSummary').innerHTML=`<b>可比对 ${totals.read.length} / ${rows.length}</b><span>${esc(gap)}</span>
       ${failed.length?`<span class="warn">原查询未完成：${esc(failed.join('、'))}</span>`:''}`;
-    list(false);detail();
+    list(false);detail();view();
+  }
+  function showSource(ref){
+    s.ref=ref;s.query=s.filter='';get('#reviewFilter').value=get('#reviewSearch').value='';
+    current=results.find(r=>r.row.ref===ref);analysis=false;
+    get('#reviewSources').scrollTop=0;view();list(false);detail();
+    get('#reviewSources [aria-pressed=true]')?.focus({preventScroll:true});
+  }
+  function view(){
+    if(!innovation)return;
+    const panel=get('#innovationPanel');
+    get('.rv-grid').hidden=get('#reviewSummary').hidden=get('#reviewExport').hidden=analysis;
+    panel.hidden=!analysis;
+    $('#dialogTitle').textContent=analysis?'创新与反证':'原文复核';
+    get('#innovationOpen').innerHTML=analysis?ico('BookOpen')+'原文复核':ico('Lightbulb')+'创新与反证';
+    $('#modal').scrollTop=0;
+    if(analysis)innovation.mount(panel,{topic:data.topic,idea,groups:s.groups,results,errors:s.errors},s,index,showSource,mark);
+    else panel.replaceChildren();
   }
   function list(reset){
     const visible=results.filter(({row:r,doc})=>(s.filter==='read'?doc:r.ref.startsWith(s.filter))&&
@@ -147,6 +171,8 @@ export async function openReview(data,job,index){
   function back(){get('#reviewContext')?.remove();get('#reviewDetail').hidden=false;}
   root.onclick=e=>{
     const b=e.target.closest('button');if(!b||busy)return;
+    if(b.closest('#innovationPanel'))return;
+    if(b.id==='innovationOpen'){back();analysis=!analysis;view();return;}
     if(b.dataset.witness!==undefined){context(witnesses[+b.dataset.witness]);return;}
     if(b.id==='reviewExport'){
       const blob=new Blob([markdown(idea,s.groups,results,s.errors)],{type:'text/markdown;charset=utf-8'});

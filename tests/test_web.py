@@ -59,7 +59,7 @@ class WebTests(unittest.TestCase):
         self.assertTrue(handler.close_connection)
 
     def test_public_assets_and_offline_report(self):
-        self.assertEqual(self.request('/api/health')[1]['version'], '9.5')
+        self.assertEqual(self.request('/api/health')[1]['version'], web.VERSION)
         for path in ['/', '/sw.js', '/desk.js', '/topics.js', '/lens.js',
                      '/lens-ui.js', '/review.mjs', '/review-ui.mjs']:
             with self.subTest(path=path):
@@ -128,12 +128,19 @@ class WebTests(unittest.TestCase):
         self.assertFalse(self.storage.exists())
 
     def test_identify_only_the_same_installation(self):
-        self.assertEqual(self.request('/api/health')[1]['version'], '9.5')
+        self.assertEqual(self.request('/api/health')[1]['version'], '10.0')
         self.assertTrue(web.same_instance(self.srv.server_port))
         with patch('agent.web.make_server', side_effect=OSError()):
             srv, port = web.locate(self.srv.server_port)
             self.assertIsNone(srv)
             self.assertEqual(port, self.srv.server_port)
+
+    def test_analysis_capability_and_static_modules_are_not_a_remote_api(self):
+        self.assertIs(self.request('/api/health')[1]['innovation'], True)
+        self.assertIs(web.health(True)['innovation'], False)
+        for path in ('/innovation.mjs', '/innovation-ui.mjs'):
+            self.assertEqual(self.request(path)[0], 200)
+        self.assertEqual(self.request('/api/innovation')[0], 404)
 
     def test_original_must_belong_to_job_and_be_confirmed(self):
         key = '1234567812345678'

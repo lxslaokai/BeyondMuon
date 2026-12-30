@@ -121,13 +121,14 @@ function confirmation(v){
 }
 function reviewButton(d,i=0){
   return state.originals&&!state.offline&&d.mode==='live'&&d.ideas[i]?.screen?
-    `<button class="review-open" data-original="${i}">${ico('BookOpen')}原文复核${ico('ChevronRight')}</button>`:'';
+    `<span class="review-actions"><button class="review-open" data-original="${i}">${ico('BookOpen')}原文复核${ico('ChevronRight')}</button>
+      ${state.innovation?`<button class="outline" data-innovation="${i}">${ico('Lightbulb')}创新与反证</button>`:''}</span>`:'';
 }
-async function openReview(i){
+async function openReview(i,analysis=false){
   const data=state.data,job=state.job;
   try{
     const panel=await import('./review-ui.mjs');
-    if(state.data===data&&state.job===job&&!$('#modal').open)await panel.openReview(data,job,i);
+    if(state.data===data&&state.job===job&&!$('#modal').open)await panel.openReview(data,job,i,analysis);
   }catch(e){error(e);}
 }
 function overview(d){
@@ -286,6 +287,7 @@ $('#layout').onclick=e=>{
   if(!btn)return;
   const go=btn.dataset.go;
   if(btn.dataset.original!==undefined){openReview(+btn.dataset.original);return;}
+  if(btn.dataset.innovation!==undefined){openReview(+btn.dataset.innovation,true);return;}
   if(btn.dataset.level){
     render(state.data,'papers');
     $('#level').value=btn.dataset.level;$('#level').onchange();$('#level').focus();return;
@@ -558,6 +560,7 @@ async function init(){
     if(health.app!=='BeyondMuon'||typeof health.companion!=='boolean')throw Error('服务版本不匹配');
     state.companion=health.companion;
     state.originals=health.originals===true&&!state.companion;
+    state.innovation=state.originals&&health.innovation===true;
     state.version=health.version||'9.3';
     $('#settings').hidden=$('#exit').hidden=state.companion;
     if(!state.companion){
@@ -577,7 +580,8 @@ async function init(){
     if(job){
       mode('live');$('#topic').value=job.topic;await watch(job.id);
       const n=Number(new URLSearchParams(location.search).get('review'));
-      if(state.originals&&Number.isInteger(n)&&state.data?.ideas[n-1]?.screen)await openReview(n-1);
+      if(state.originals&&Number.isInteger(n)&&state.data?.ideas[n-1]?.screen)
+        await openReview(n-1,state.innovation&&new URLSearchParams(location.search).get('analysis')==='1');
     }
     else error(Error('任务已过期或尚未完成，请查看任务历史。'));
   }

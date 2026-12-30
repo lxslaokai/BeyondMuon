@@ -16,12 +16,14 @@ from . import originals, reading, reporting, research, sources, topics, vault
 
 UI = Path(__file__).resolve().parent / 'ui'
 # A running pre-profile server must not be mistaken for an upgraded installation.
-VERSION = '9.5'
+VERSION = '10.0'
 INSTANCE = hashlib.sha256((str(UI) + ':patent-v' + VERSION).encode()).hexdigest()[:20]
 FILES = {'/': ('workbench.html', 'text/html'), '/style.css': ('style.css', 'text/css'),
          '/reading.css': ('reading.css','text/css'), '/evidence.js': ('evidence.js','text/javascript'),
          '/lens.js': ('lens.js','text/javascript'), '/lens-ui.js': ('lens-ui.js','text/javascript'),
          '/review.mjs': ('review.mjs','text/javascript'), '/review-ui.mjs': ('review-ui.mjs','text/javascript'),
+         '/innovation.mjs': ('innovation.mjs','text/javascript'),
+         '/innovation-ui.mjs': ('innovation-ui.mjs','text/javascript'),
          '/desk.js': ('desk.js','text/javascript'),
          '/topics.js': ('topics.js','text/javascript'),
          '/manifest.webmanifest': ('manifest.webmanifest', 'application/manifest+json'),
@@ -33,7 +35,7 @@ FILES = {'/': ('workbench.html', 'text/html'), '/style.css': ('style.css', 'text
 
 def health(companion):
     return dict(app='BeyondMuon', version=VERSION, instance=INSTANCE,
-                companion=companion, originals=not companion)
+                companion=companion, originals=not companion, innovation=not companion)
 
 
 class Jobs:

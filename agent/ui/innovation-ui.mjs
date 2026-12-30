@@ -1,0 +1,133 @@
+import {analyze,boundary,ordering,report} from './innovation.mjs';
+
+const tabs=[['compare','ScanSearch','差异与反证'],['draft','NotebookPen','修改与论证'],['trial','FlaskConical','判别实验']];
+const option=(id,title,selected)=>`<option value="${esc(id)}" ${id===selected?'selected':''}>${esc(title)}</option>`;
+const list=items=>`<ol>${items.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`;
+const action=(id,icon,text,kind='link')=>`<button type="button" class="${kind}" id="${id}">${ico(icon)}${text}</button>`;
+
+function pending(m){
+  const priority={priority:0,possible:1,unknown:2,weak:3};
+  const weight=({r,error})=>(priority[r.row.relevance?.level]??2)*4+Number(r.row.relation!=='直接反查')+Number(!!error)*20;
+  return m.sources.filter(x=>!x.base&&!x.r.doc&&(!x.r.row.ref.startsWith('T')||x.r.row.sources.includes('s2pat')))
+    .sort((a,b)=>weight(a)-weight(b))[0];
+}
+
+function side(m){
+  const next=pending(m),failed=m.sources.filter(x=>x.error||['empty','unparsed'].includes(x.r.state));
+  const card=(u,i)=>`<button data-unit="${esc(u.id)}" aria-pressed="${u.id===m.focus?.id}">
+    <span><b>${i+1}.　${esc(u.ref)}</b>${esc(u.label)}<strong>${u.count}/${m.groups.length}</strong></span>
+    ${esc(u.r.row.title)}<small>${esc(u.r.row.relation)} · ${esc(u.r.row.ids.join(' / '))}${u.mixed?' · 疑似否定':''}${u.r.state==='split'?' · 跨项分散':''}</small></button>`;
+  return `<div class="iv-side"><h3>外部反证候选 <span>${m.ranked.length}</span></h3>
+    <div id="ivRanking">${m.ranked.map(card).join('')||'<p class="tiny">暂无带肯定线索的外部材料。</p>'}</div>
+    ${m.ranked.length?`<details><summary>排序依据</summary>${ordering}</details>`:''}
+    ${m.cautions.length?`<details><summary>仅有疑似否定 · ${m.cautions.length} 个单元</summary>${m.cautions.map(card).join('')}</details>`:''}
+    ${next?`<div class="iv-next"><h3>下一份待核原文</h3><p class="tiny">${esc(next.r.row.relevance?.label||'仅题录')} · ${esc(next.r.row.relation)}</p>
+      <p>${esc(next.r.row.title)}</p><button id="ivNext" data-open-ref="${esc(next.r.row.ref)}" class="link">${ico('BookOpen')}查看 ${esc(next.r.row.ref)} 题录${ico('ChevronRight')}</button></div>`:''}
+    ${failed.length?`<details><summary class="warn">读取或解析受限 · ${failed.length}</summary>${failed.map(({r,error})=>
+      `<button class="link" data-open-ref="${esc(r.row.ref)}">${esc(r.row.ref)} · ${esc(error||r.coverage)}</button>`).join('')}</details>`:''}</div>`;
+}
+
+function matrix(m,quote){
+  const f=m.focus;
+  return `<div class="iv-main"><div class="iv-title"><h3>技术差异表</h3>
+    ${f?`<select aria-label="切换对照材料或权项" id="ivCompare">${m.all.map(u=>option(u.id,`${u.ref} · ${u.label} · ${u.count}/${m.groups.length}${u.isBase?' · 研究起点':''}`,f.id)).join('')}</select>`:''}</div>
+    ${f?`<div class="iv-source"><button class="link" data-open-ref="${esc(f.ref)}">${ico('FileText')}${esc(f.ref)} · ${esc(f.r.row.title)}${ico('ChevronRight')}</button>
+      <p class="tiny">${esc([f.isBase?'研究起点':f.r.row.relation,f.r.doc.code,f.r.row.ids.join(' / '),f.r.coverage].filter(Boolean).join(' · '))}</p></div>`:''}
+    <table id="ivMatrix"><thead><tr><th>拟议动作 / 检索词</th><th>原文线索</th><th>待核差异</th></tr></thead><tbody>
+    ${m.rows.map(x=>`<tr><td>${esc(x.action)}${x.term!==x.action?`<small>${esc(x.term)}</small>`:''}</td>
+      <td>${quote(x.hit.positive)}${quote(x.hit.negative,true)}${!x.hit.positive&&!x.hit.negative?`<span class="tiny">${f?'本单元未定位':'暂无原文'}</span>`:''}</td>
+      <td>${esc(x.question)}</td></tr>`).join('')}</tbody></table>
+    ${f?.r.state==='split'?'<p class="warn">其余线索分散在其他权项，未合并计入当前单元。</p>':''}
+    ${m.gap?`<p class="iv-hypothesis"><b>待验证组合</b>　${m.gap.features.map((i,k)=>esc(m.rows[i].action)+' · '+esc(m.gap.refs[k])).join(' ＋ ')}</p>`:''}</div>`;
+}
+
+function draft(m){
+  return `<div id="ivDraft" class="iv-columns"><section><h3>修改建议</h3>${list(m.suggestions)}
+    ${m.idea.risk?`<h3>原思路风险提示 · 未核实</h3><p>${esc(m.idea.risk)}</p>`:''}
+    ${m.gap?`<div class="rv-tools">${m.gap.sources.map(u=>`<button class="link" data-unit="${esc(u.id)}">${ico('FileText')}${esc(u.ref+' · '+u.label)}</button>`).join('')}</div>`:''}</section>
+    <section><h3>创造性讨论草稿</h3>${m.reasoning.map(([k,v])=>`<div class="iv-argument"><b>${k}</b><p>${esc(v)}</p></div>`).join('')}
+    ${m.lead?`<button class="link" data-unit="${esc(m.lead.id)}">${ico('BookOpen')}核对 ${esc(m.lead.ref)} 原句</button>`:''}</section></div>`;
+}
+function trial(m){
+  const t=m.trial;
+  return `<div id="ivTrial" class="iv-columns"><section><h3>对照设计 · 未执行</h3>
+    ${t?`<p>${esc(t.controls)}</p><div class="iv-arms">${t.arms.map(x=>`<p>${esc(x)}</p>`).join('')}</div><p class="tiny">${esc(t.note)}</p>`:'<p>需先取得可比对原文并设定技术词。</p>'}
+    ${m.idea.test?`<h3>原思路实验建议</h3><p>${esc(m.idea.test)}</p>`:''}</section>
+    ${t?`<section><h3>否证条件</h3><p>${esc(t.reject)}</p><h3>逐项消融</h3>${list(t.ablations)}</section>`:''}</div>`;
+}
+
+function editor(m){
+  const s=m.settings;
+  const field=(id,label,value,placeholder='',size=160)=>`<label>${esc(label)}<input id="iv${id}" class="entry" maxlength="${size}" value="${esc(value)}" placeholder="${esc(placeholder)}" autocomplete="off"></label>`;
+  return `<div class="iv-editor"><h3>研究假设 <small>仅本页 · 未写入原任务</small></h3>
+    <label>另标研究起点（自动识别项仍保留）<select class="entry" id="ivBase">${option('','仅自动识别',s.base)}
+    ${m.read.map(r=>option(r.row.ref,r.row.ref+' · '+r.row.title,s.base)).join('')}</select></label>
+    <div class="iv-fields">${m.groups.map(([word],i)=>field('Action'+i,'拟议动作 · '+word,s.actions?.[word],word)).join('')}
+    ${field('Condition','输入或触发条件',s.condition,'例如：固定训练预算与数据划分')}${field('Effect','目标效果',s.effect,'例如：降低验证损失')}</div>
+    <div class="iv-fields iv-metrics">${field('Metric','主指标（含单位）',s.metric,'例如：单步耗时 ms',64)}
+      <label>改善方向<select class="entry" id="ivDirection">${option('higher','越高越好',s.direction)}${option('lower','越低越好',s.direction)}</select></label>
+      ${field('Threshold','最低改善幅度（绝对值）',s.threshold,'例如：0.5',24)}</div>
+    <div class="rv-tools">${action('ivApply','Check','应用假设','primary')}${action('ivCancel','X','取消')}<span id="ivError" role="alert" class="warn"></span></div></div>`;
+}
+
+export function mount(root,input,s,index,showSource,mark){
+  const get=sel=>root.querySelector(sel);
+  const settings=s.hypothesis??={};
+  let m,proofs;
+  function quote(h,negative=false){
+    if(!h)return '';
+    const n=proofs.push(h)-1;
+    return `<div class="rv-quote"><button class="link" data-proof="${n}" title="展开原文上下文">${ico('FileText')}${esc(h.label)}</button>
+      ${negative?'<b class="warn">疑似否定</b>':''}<span>${mark(h.quote,h.within,h.term.length)}</span></div>`;
+  }
+  function draw(tab=s.ivTab||'compare'){
+    s.ivTab=tab;proofs=[];m=analyze({...input,settings});
+    root.innerHTML=`<div class="iv-content"><div class="iv-status" role="status"><div><h2>${esc(m.headline)}</h2><p>${esc(m.next)}</p></div>
+      <div class="iv-count"><strong>${m.read.length} / ${m.results.length}</strong> 可比对　外部 ${m.external.length} 份</div></div>
+      ${m.failed.length?`<p class="warn">原查询未完成：${esc(m.failed.join('、'))}</p>`:''}
+      <div class="iv-bar"><div class="iv-tabs" role="group" aria-label="分析视图">${tabs.map(([key,icon,title])=>
+        `<button data-iv-tab="${key}" aria-pressed="${key===tab}">${ico(icon)}${title}</button>`).join('')}</div>
+        <div>${action('ivSettings','SlidersHorizontal','研究假设')}${action('ivExport','Download','导出分析单')}</div></div>
+      ${tab==='compare'?`<div class="iv-layout">${matrix(m,quote)}${side(m)}</div>`:tab==='draft'?draft(m):trial(m)}
+      <p class="tiny iv-foot">${boundary} 导出含原句和本页假设。</p></div>`;
+    const select=get('#ivCompare');
+    if(select)select.onchange=()=>{settings.focus=select.value;draw();get('#ivCompare').focus({preventScroll:true});};
+  }
+  function apply(){
+    const val=id=>get('#iv'+id).value.trim();
+    const threshold=val('Threshold'),metric=val('Metric');
+    if(threshold&&(!metric||!/^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(threshold)||!Number.isFinite(+threshold)||+threshold<=0)){
+      get('#ivError').textContent='请填写主指标，并将最低改善幅度设为正数。';return;
+    }
+    if(settings.base!==val('Base'))delete settings.focus;
+    Object.assign(settings,{actions:Object.fromEntries(m.groups.map(([word],i)=>[word,val('Action'+i)])),base:val('Base'),
+      metric,threshold,direction:val('Direction'),condition:val('Condition'),effect:val('Effect')});
+    draw();get('#ivSettings').focus();
+  }
+  let restore;
+  function context(button){
+    const h=proofs[+button.dataset.proof],u=m.focus;
+    const ctx=document.createElement('div');ctx.id='ivContext';
+    ctx.innerHTML=`<div class="rv-tools">${action('ivBack','ChevronLeft','返回差异表')}<b>${esc(u.ref+' · '+h.label)}</b></div>
+      <h3>${esc(u.r.row.title)}</h3><p class="rv-text">${mark(h.text,h.start,h.term.length)}</p>`;
+    const pos=$('#modal').scrollTop;
+    restore=()=>{ctx.remove();get('.iv-content').hidden=false;button.focus({preventScroll:true});$('#modal').scrollTop=pos;};
+    get('.iv-content').hidden=true;root.append(ctx);get('#ivBack').focus({preventScroll:true});ctx.querySelector('mark').scrollIntoView({block:'center'});
+  }
+  root.onclick=e=>{
+    const b=e.target.closest('button');if(!b)return;
+    if(b.dataset.openRef)return showSource(b.dataset.openRef);
+    if(b.dataset.ivTab){draw(b.dataset.ivTab);get('[data-iv-tab][aria-pressed=true]').focus({preventScroll:true});return;}
+    if(b.dataset.unit){settings.focus=b.dataset.unit;draw('compare');get('#ivCompare').focus();return;}
+    if(b.dataset.proof!==undefined)return context(b);
+    if(b.id==='ivBack')return restore();
+    if(b.id==='ivSettings'){root.innerHTML=editor(m);get('#ivBase').focus();return;}
+    if(b.id==='ivCancel'){draw();get('#ivSettings').focus();return;}
+    if(b.id==='ivApply')return apply();
+    if(b.id==='ivExport'){
+      const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([report(m)],{type:'text/markdown;charset=utf-8'}));
+      a.download=`BeyondMuon-创新与反证-${index+1}.md`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+    }
+  };
+  draw();
+}

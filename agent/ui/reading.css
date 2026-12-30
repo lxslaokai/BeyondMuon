@@ -178,7 +178,9 @@
 @media(max-width:580px){.top .switch{margin:0}.top .brand{font-size:16px}.top .tools button{width:30px;margin:0}.top .switch button{font-size:13px;padding-inline:4px}}
 @media(max-width:420px){.ev-ask{display:grid;grid-template-columns:minmax(0,1fr)}.ev-ask textarea{font-size:16px}.ev-piece{padding:9px}.desk-head>div{gap:2px}}
 .review-open{color:var(--accent);background:#ebf7f3;font-size:14px;font-weight:600;gap:7px}
-.finding .review-open{margin-top:15px}
+.review-actions{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%}
+.finding .review-actions{margin-top:15px}
+.review-actions [data-innovation] svg{width:16px;color:var(--accent)}
 .review-open svg:last-child{width:14px}
 #modal:has(#reviewPanel){width:min(96vw,1110px);max-width:none;max-height:94dvh;scrollbar-width:thin}
 #reviewPanel{font-size:14px;min-width:0}
@@ -243,4 +245,89 @@
   .rv-pair{grid-template-columns:minmax(0,1fr)}
   #reviewPanel .rv-quote button{min-height:32px}
   #reviewTerms{font-size:16px}
+}
+
+/* The review and the analysis share one dialog, not two nested workspaces. */
+#innovationPanel{margin-top:16px;overflow-wrap:anywhere}
+#innovationPanel :is(button,select){font-size:13px}
+#innovationPanel :is(button,small){white-space:normal;text-align:left;overflow-wrap:anywhere}
+#innovationPanel svg{width:16px;height:16px;flex-shrink:0}
+#innovationPanel small{display:block;color:var(--muted);font-weight:400;font-size:12px}
+.iv-status,.iv-bar,.iv-title,.iv-bar>div,.iv-side h3{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.iv-status,.iv-bar,.iv-title{justify-content:space-between}
+.iv-status{background:#edf7f4;border-left:3px solid var(--accent);padding:13px 16px}
+.iv-status h2{color:#17554d;font-size:16px}
+.iv-status p,.iv-count{font-size:13px;color:var(--sub);margin-top:2px}
+.iv-count strong{font:600 16px/1.6 Consolas,monospace;color:var(--accent);margin-right:4px}
+.iv-bar{border-bottom:1px solid var(--line);margin:9px 0 16px;gap:4px 14px}
+.iv-bar>div{gap:14px}
+.iv-bar .iv-tabs{gap:20px}
+.iv-tabs button{border:0;border-bottom:2px solid transparent;border-radius:0;padding:9px 1px;gap:6px;color:var(--sub)}
+.iv-tabs [aria-pressed=true]{color:var(--accent);border-color:var(--accent);font-weight:650}
+.iv-layout,.iv-columns,.iv-fields{display:grid;gap:20px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+.iv-layout{grid-template-columns:minmax(0,1fr) minmax(245px,28%)}
+.iv-title select{max-width:70%!important;text-overflow:ellipsis;padding:5px 8px}
+.iv-source{padding:6px 0 12px}
+.iv-source button{justify-content:flex-start;font-weight:550;line-height:1.45}
+.iv-source .tiny{font-size:12px}
+#ivMatrix{white-space:normal;table-layout:fixed;line-height:1.7}
+#ivMatrix th,#ivMatrix td{text-align:left;vertical-align:top;padding:9px 11px}
+#ivMatrix th:first-child{width:22%}
+#ivMatrix th:last-child{width:22%}
+#ivMatrix td:first-child{font-weight:600;color:#315b78}
+#ivMatrix td:last-child{color:var(--sub)}
+#ivMatrix .rv-quote+.rv-quote{margin-top:7px}
+.iv-hypothesis,.iv-next{margin-top:14px;border-top:1px solid var(--line);padding-top:13px}
+.iv-side,.iv-columns section+section{border-left:1px solid var(--line);padding-left:20px}
+.iv-side h3{margin:3px 0 8px}
+.iv-side h3 span{font-size:13px;color:var(--accent)}
+.iv-side [data-unit]{display:block;line-height:1.5;width:100%;padding:9px;border-radius:0;border-bottom:1px solid var(--line);border-left:3px solid transparent}
+.iv-side [data-unit][aria-pressed=true]{border-left-color:var(--accent);background:#eff8f5}
+.iv-side [data-unit] span{display:flex;flex-wrap:wrap;align-items:center;gap:3px 10px;color:var(--sub);font-size:12px;margin-bottom:4px}
+.iv-side [data-unit] small{margin-top:4px}
+.iv-side [data-unit] b,.iv-side [data-unit] strong{font-size:13px;color:var(--accent)}
+.iv-side [data-unit] strong{margin-left:auto}
+.iv-next p{font-size:13px;margin-bottom:4px}
+.iv-columns{line-height:1.8;color:var(--sub)}
+.iv-columns h3{color:var(--ink);margin-bottom:9px}
+.iv-columns h3:not(:first-child){margin-top:20px}
+.iv-columns ol{padding-left:21px;margin:0}
+.iv-columns li{padding-left:3px;margin-bottom:8px}
+.iv-columns li::marker,.iv-argument b{color:var(--accent);font-weight:600}
+.iv-argument{margin-bottom:10px}
+.iv-arms{margin:12px 0;background:var(--soft);padding:4px 12px}
+.iv-arms p{padding:6px 0}
+.iv-arms p+p{border-top:1px solid var(--line)}
+.iv-foot{border-top:1px solid var(--line);margin-top:16px;padding-top:11px}
+.iv-editor{border-top:1px solid var(--line);padding-top:14px}
+#innovationPanel .iv-editor label{min-width:0;font-size:13px;color:var(--sub);margin:8px 0}
+#innovationPanel .iv-editor .entry{width:100%;font-size:14px;color:var(--ink);text-overflow:ellipsis}
+.iv-fields{gap:0 16px}
+.iv-metrics{grid-template-columns:1fr 1fr 1fr}
+#ivContext .rv-tools{position:sticky;top:60px;background:white;padding:8px 0;border-bottom:1px solid var(--line)}
+@media(max-width:850px){
+  .iv-layout,.iv-columns{grid-template-columns:minmax(0,1fr)}
+  .iv-side,.iv-columns section+section{border:0;border-top:1px solid var(--line);padding:14px 0 0}
+  .iv-bar .iv-tabs{gap:12px}
+}
+@media(max-width:600px){
+  .iv-status{padding:10px 11px;gap:4px}
+  .iv-title select{max-width:100%!important}
+  .iv-bar{margin:7px 0 12px}
+  .iv-bar .iv-tabs{justify-content:space-between;gap:4px;width:100%}
+  .iv-bar>div:last-child{width:100%;justify-content:flex-end;padding-bottom:4px}
+  #ivMatrix,#ivMatrix tbody,#ivMatrix tr,#ivMatrix td{display:block;width:100%}
+  #ivMatrix thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #ivMatrix td{padding:5px 8px;border:0}
+  #ivMatrix td:first-child{background:var(--soft);padding:7px 8px}
+  #ivMatrix td:last-child{padding-bottom:12px}
+  #ivMatrix td:last-child:before{content:'待核 · ';color:var(--muted)}
+  .iv-fields,.iv-metrics{grid-template-columns:minmax(0,1fr)}
+  #innovationPanel .iv-editor .entry{font-size:16px}
+  .iv-foot{font-size:12px}
+  #ivContext .rv-tools{top:56px}
+}
+@media(max-width:400px){
+  #innovationPanel .iv-tabs svg{display:none}
+  .iv-tabs button{padding-inline:0}
 }

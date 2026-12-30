@@ -53,6 +53,12 @@ async function test(){
     await p.click('#live');await p.fill('#topic','matrix optimizer');await p.press('#topic','Enter');
     await p.waitForSelector('[data-level]');await p.click('[data-tab=ideas]');
     assert.ok(await p.locator('[data-original]').count()>=2,'each idea needs a review entry');
+    assert.ok(await p.locator('[data-innovation]').count()>=2,'each idea needs a local analysis entry');
+    await p.click('[data-innovation="0"]');await p.waitForSelector('#innovationPanel');
+    assert.match(await p.innerText('#innovationPanel'),/尚无可比对原文/);
+    assert.equal(sent.length,1,'opening analysis must not fetch documents');
+    await p.click('#ivNext');await p.waitForSelector('#reviewFetch');
+    await p.keyboard.press('Escape');
     await p.click('[data-original="0"]');await p.waitForSelector('#reviewPanel');
     assert.equal(sent.length,1);assert.match(await p.innerText('#reviewPanel'),/仅题录/);
     await p.click('[data-source-ref=P01]');await p.click('#reviewFetch');await p.waitForSelector('#reviewError');
@@ -74,11 +80,49 @@ async function test(){
     const dl=p.waitForEvent('download');await p.click('#reviewExport');
     const raw=readFileSync(await (await dl).path(),'utf8');assert.match(raw,/P01/);assert.match(raw,/US123456A1/);assert.match(raw,/权利要求 1/);
     assert.doesNotMatch(raw,/private-name|HTTP 503/);
+    const before=sent.length;
+    await p.click('#innovationOpen');await p.waitForSelector('#ivMatrix');
+    assert.match(await p.innerText('#ivRanking'),/T01/);
+    await p.click('[data-unit="T01:2"]');
+    assert.match(await p.innerText('#ivMatrix'),/权利要求 1/);
+    await p.locator('#ivMatrix [data-proof]').first().click();
+    assert.match(await p.innerText('#ivContext mark'),/matrix optimizer/i);
+    assert.match(await p.innerText('#ivContext'),/T01/);await p.click('#ivBack');
+    await p.screenshot({path:join(out,'analysis.png')});
+    await p.click('#ivSettings');
+    await p.fill('#ivCondition','固定 <img onerror=bad>');await p.fill('#ivEffect','减少等待时间');
+    await p.fill('#ivAction0','启用矩阵预处理');await p.fill('#ivMetric','耗时 ms');
+    await p.selectOption('#ivDirection','lower');await p.fill('#ivThreshold','-1');await p.click('#ivApply');
+    assert.match(await p.innerText('#ivError'),/正数/);
+    await p.fill('#ivThreshold','1.25');await p.click('#ivApply');
+    await p.click('[data-iv-tab=draft]');assert.match(await p.innerText('#ivDraft'),/减少等待时间/);
+    assert.equal(await p.locator('#innovationPanel img').count(),0);
+    await p.click('[data-iv-tab=trial]');assert.match(await p.innerText('#ivTrial'),/降低至少 1\.25/);
+    for(const width of [320,390,768,1024,1440]){
+      await p.setViewportSize({width,height:870});
+      for(const tab of ['trial','draft','compare']){
+        await p.click(`[data-iv-tab=${tab}]`);
+        assert.ok(await p.evaluate(()=>[document.documentElement,...document.querySelectorAll('#modal,#reviewPanel,#innovationPanel,.iv-content,.iv-main')].every(n=>n.scrollWidth<=n.clientWidth+1)),`analysis overflow ${tab} ${width}`);
+      }
+      if(width===390)await p.screenshot({path:join(out,'analysis-mobile.png')});
+    }
+    const analysis=p.waitForEvent('download');await p.click('#ivExport');
+    const md=readFileSync(await (await analysis).path(),'utf8');
+    for(const term of ['启用矩阵预处理','降低至少 1.25','US123456A1','权利要求 1','未执行','&lt;img'])assert.ok(md.includes(term),term);
+    assert.doesNotMatch(md,/<img|private-name|HTTP 503/);assert.equal(sent.length,before);
+    await p.click('#ivSettings');await p.selectOption('#ivBase','T01');await p.click('#ivApply');
+    assert.doesNotMatch(await p.innerText('#ivRanking'),/T01/);
+    await p.selectOption('#reviewIdea','1');await p.waitForSelector('#ivSettings');await p.click('#ivSettings');
+    assert.equal(await p.inputValue('#ivCondition'),'');
+    console.log('PASS: counterevidence, claim context, local hypotheses, directional threshold, sanitized export, five widths and idea isolation.');
     await p.keyboard.press('Escape');await p.click('[data-original="1"]');await p.waitForSelector('#reviewPanel');
     await p.click('#reviewEdit');assert.doesNotMatch(await p.inputValue('#reviewTerms'),/momentum/);
     await p.keyboard.press('Escape');await p.click('[data-original="0"]');await p.waitForSelector('#reviewForget');
     await p.click('#reviewEdit');assert.match(await p.inputValue('#reviewTerms'),/momentum/);await p.click('#reviewApply');
     await p.click('#reviewForget');await p.click('#confirmForget');await p.waitForSelector('#reviewFetch');
+    await p.click('#innovationOpen');await p.waitForSelector('#ivMatrix');
+    assert.doesNotMatch(await p.innerText('#ivMatrix'),/权利要求 1/);
+    assert.equal(await p.locator('#ivCompare option[value^="T01:"]').count(),0);
     assert.equal(sent.filter(r=>r.url().endsWith('/original')).length,2);
     for(const r of sent.filter(r=>r.url().endsWith('/original')))assert.deepEqual(Object.keys(r.postDataJSON()).sort(),['confirmed','job','ref']);
     assert.deepEqual(errors,[]);
