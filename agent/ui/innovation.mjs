@@ -73,7 +73,7 @@ function experiment(features,settings,gap){
 
 export const boundary='词语重合不代表技术等同。未定位不证明首创，以下内容不是授权结论。';
 export const ordering='每份材料取最强单元。疑似否定、比较或举例不计入肯定词组数。同数时同句或单项优先，其次单链、同篇分处，再看语境提示和查询关系。';
-export function analyze({topic,idea,groups,results,settings={},errors={}}){
+export function analyze({topic,idea,groups,results,settings={},errors={},history=[]}){
   const bases=results.filter(r=>baseline(r,topic,settings.base));
   const isBase=r=>bases.some(b=>b===r||related(b,r));
   const read=results.filter(r=>r.doc&&!['empty','unparsed'].includes(r.state));
@@ -119,7 +119,21 @@ export function analyze({topic,idea,groups,results,settings={},errors={}}){
     ['拟解决的问题',condition&&effect?`在${condition}下，如何${effect}？这是待验证目标，不是已证实效果。`:'待补输入条件与目标效果，避免把拟采用的手段写成技术问题。'],
     ['组合动机',gap?`分别复核 ${gap.refs.join(' 和 ')} 的输入输出能否衔接、是否存在明确组合建议或相反约束。`:'查找同一任务下采用这些步骤的明确提示、兼容条件与反向证据。仅凭词频不能断言有或没有技术启示。'],
     ['尚缺证据',`核实公开日期、原始版本、公报及同预算对照结果。${failed.length?'未完成查询：'+failed.join('、')+'。':''}`]];
-  return {topic,idea,groups,results,settings,sources,failed,read,external,seedRefs,ranked,lead,all,cautions,focus,rows,gap,trial,headline,next,suggestions,reasoning};
+  return {topic,idea,groups,results,settings,sources,failed,read,external,seedRefs,ranked,lead,all,cautions,focus,rows,gap,trial,headline,next,suggestions,reasoning,history};
+}
+
+export function cross(m){
+  // Each displayed row is one ranked unit. Other claims can explain dispersion, never a joint match.
+  const byRef=new Map();
+  for(const u of m.all)if(!byRef.has(u.ref))byRef.set(u.ref,u);
+  const rows=[...byRef.values()].sort((a,b)=>Number(a.isBase)-Number(b.isBase));
+  const external=m.all.filter(u=>!u.isBase),n=m.groups.length;
+  const complete=rows.filter(u=>!u.isBase&&u.count===n).map(u=>u.ref);
+  const absent=m.rows.filter((_,i)=>!external.some(u=>u.hits[i].positive)).map(x=>x.term);
+  const summary=!n?'尚未设定技术词。':!external.length?'没有可比对的外部原文。':
+    complete.length?`${complete.join('、')} 在同一比对单元内有全部词的肯定线索，仍需核实动作关系。`:
+    absent.length?`外部原文尚缺肯定线索：${absent.join('、')}。`:'线索分散在不同资料或独立权项，不能合并为同一披露。';
+  return {rows,summary};
 }
 
 export function report(m){
@@ -133,6 +147,19 @@ export function report(m){
     '',md(m.headline)+'。'+md(m.next),'',boundary,'','## 技术差异 · '+(focus?md(focus.ref+' · '+focus.label+(focus.isBase?' · 研究起点':'')):'暂无对照'),
     '','| 拟议动作 | 检索词 | 原文线索 | 待核差异 |','|---|---|---|---|'];
   for(const r of m.rows)out.push('| '+[r.action,r.term,evidence(r.hit),r.question].map(md).join(' | ')+' |');
+  const comparison=cross(m);
+  out.push('','## 交叉比对','',md(comparison.summary),'','每份可比对材料只列一个最强单元。分散判断另检查其余权项，研究起点不作外部反证。');
+  if(m.groups.length&&comparison.rows.length){
+    out.push('','| 来源与单元 | '+m.rows.map(x=>md(x.term)).join(' | ')+' |','|'+'---|'.repeat(m.rows.length+1));
+    for(const u of comparison.rows)out.push('| '+[`${u.ref} · ${u.isBase?'研究起点':u.r.row.relation} · ${u.label}${u.r.state==='split'?' · 跨项分散':''}`,
+      ...u.hits.map(evidence)].map(md).join(' | ')+' |');
+  }
+  if(m.history.length){
+    out.push('','## 批次记录','', '仅本页当前思路的近期批次。历史读取结果不代表当前仍保留原文。');
+    for(const batch of m.history){
+      out.push('',...batch.map(e=>'- '+[e.at,e.ref,e.id,e.outcome||e.status,e.message].filter(Boolean).map(md).join(' · ')));
+    }
+  }
   out.push('','## 外部反证候选','',ordering,'');
   if(!m.ranked.length)out.push('暂无带肯定线索的外部候选。');
   const unit=u=>{
