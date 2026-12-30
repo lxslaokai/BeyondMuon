@@ -99,6 +99,18 @@ async function test(){
     for(const r of posts){assert.equal(r.url(),base+'/api/reading/original');assert.deepEqual(Object.keys(r.postDataJSON()).sort(),['confirmed','job','ref']);assert.equal(r.postDataJSON().confirmed,true);}
     assert.deepEqual(errors,[]);
     console.log('PASS: stop and Escape during pending request, no subsequent dispatch; only confirmed job/ref, no model or offsite browser traffic.');
+    await p.click('#batchOpen');await p.waitForSelector('#batchStart');
+    const job=new URL(url).searchParams.get('job');
+    const removal=await p.request.post(base+'/api/reading/forget',{headers:{Origin:base},data:{job,ref:'P01'}});
+    assert.ok(removal.ok());
+    await p.route('**/api/reading/originals?*',route=>route.fulfill({status:503,json:{error:'sync unavailable'}}),{times:1});
+    await p.click('#batchStart');await p.waitForSelector('#batchNotice:not(:empty)');
+    assert.equal(await p.locator('#batchCompare').count(),0,'no stale evidence after failed sync');
+    assert.equal(await p.locator('#ivExport:visible').count(),0);
+    const beforeSync=posts.length;await p.click('#batchSync');await p.click('#batchCompare');
+    assert.equal(await p.locator('#ivCross [data-cross=P01]').count(),0);
+    assert.equal(posts.length,beforeSync);
+    console.log('PASS: stale original removed elsewhere, failed synchronization blocks analysis, local re-sync does not repeat any read.');
   }finally{
     if(browser)await browser.close();
     if(base){await fetch(base+'/api/exit',{method:'POST',headers:{Origin:base,'Content-Type':'application/json'},body:'{}'});await exit;}

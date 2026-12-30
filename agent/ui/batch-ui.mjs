@@ -96,12 +96,24 @@ export function mount(root,job,input,s,docs,exit){
     s.history=[...(s.history||[]),entries.map(e=>({...e,outcome:outcomes[e.status]}))].slice(-10);
     if(!active())return;
     get('#batchStop').hidden=true;
+    progress(entries,true);
+    await synchronize();
+  }
+  async function synchronize(){
+    get('#batchFinish').replaceChildren();
+    get('#batchNotice').textContent='正在核对本机保留的材料…';
     try{
       const current=await api('/api/reading/originals?job='+job);
       docs.clear();for(const doc of current){docs.set(doc.ref,doc);delete s.errors[doc.ref];}
-    }catch{if(active())get('#batchNotice').textContent='未同步其他窗口的材料，当前仅显示本页结果。';}
+    }catch{
+      if(!active())return;
+      get('#batchNotice').textContent='本机材料未同步，已暂停分析。重新同步不会再次请求外部来源。';
+      get('#batchFinish').innerHTML=button('batchSync','RotateCcw','重新同步','outline');
+      get('#batchSync').onclick=synchronize;return;
+    }
     if(!active())return;
-    progress(entries,true);
+    get('#batchNotice').textContent='';
+    const failed=s.history.at(-1).filter(e=>e.status==='failed'&&!docs.has(e.ref));
     get('#batchFinish').innerHTML=back+(failed.length?button('batchRetry','RotateCcw','重选失败项','outline'):'')+
       button('batchCompare','Layers3','查看交叉比对','primary');
     if(failed.length)get('#batchRetry').onclick=()=>choose(failed.map(e=>e.ref));
