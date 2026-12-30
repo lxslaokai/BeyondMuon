@@ -24,9 +24,9 @@ class AndroidTests(unittest.TestCase):
 
     def test_android_update_preserves_offline_origin_and_records(self):
         root = ET.parse(APP / 'AndroidManifest.xml').getroot()
-        self.assertEqual(int(root.get(A+'versionCode')), 930)
-        self.assertEqual(root.get(A+'versionName'), '9.3')
-        self.assertIn('BeyondMuon V9.3', render(android=True))
+        self.assertEqual(int(root.get(A+'versionCode')), 1020)
+        self.assertEqual(root.get(A+'versionName'), '10.2')
+        self.assertIn('BeyondMuon V10.2', render(android=True))
         self.assertIn('lensArchive', render(android=True))
         self.assertIn('lensFinding', render(android=True))
         self.assertNotIn('/radar.json', render(android=True))
@@ -75,6 +75,15 @@ class AndroidTests(unittest.TestCase):
         self.assertNotIn('127.0.0.1:', app)
         self.assertIn('联网查文献',app)
         self.assertNotIn('bm:research:1',reader)
+
+    def test_android_mechanism_contract_is_bundled_and_local(self):
+        app = render(android=True)
+        for marker in ('androidMechanismOpen', 'androidMechanism', 'androidMechanismLeft',
+                       'androidMechanismRight', 'androidMechanismRun', 'androidMechanismExport',
+                       'data-android-vote', 'BeyondMuonAndroidMechanism'):
+            self.assertIn(marker, app)
+        self.assertIn("connect-src 'none'", app)
+        self.assertNotIn('http://127.0.0.1:', app)
 
     def test_native_research_is_origin_bound_and_secrets_are_not_web_fields(self):
         host = (APP/'MainActivity.java').read_text('utf-8')

@@ -36,8 +36,24 @@
 #localCopy{min-height:120px;max-height:45vh}
 .local-actions{display:flex;justify-content:flex-end;gap:14px;margin-top:10px}
 .local-danger{color:#aa3729}
+.android-local-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0}
+.android-local-tools button{display:grid;grid-template-columns:auto 1fr;justify-items:start;gap:2px 8px;text-align:left;border:1px solid var(--line);background:var(--soft);padding:10px;border-radius:8px;color:var(--accent)}
+.android-local-tools button span{grid-column:2;color:var(--muted);font-size:12px;line-height:1.35}
+#androidMechanism{display:grid;gap:12px;min-width:0}
+.android-mechanism-field{display:grid;gap:5px;font-weight:600;color:var(--sub)}
+.android-mechanism-field textarea{font:inherit;font-size:15px;line-height:1.55;resize:vertical;min-width:0;width:100%;border:1px solid var(--line);border-radius:6px;padding:10px;background:var(--soft);color:var(--ink)}
+.android-mechanism-actions{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.android-mechanism-pair{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.android-mechanism-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px}.android-mechanism-head span{color:var(--amber);font-size:12px;white-space:nowrap}
+.android-mechanism-dimension{display:grid;grid-template-columns:minmax(70px,.65fr) minmax(0,1fr) minmax(0,1fr);gap:8px;padding:7px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.android-mechanism-labels{color:var(--muted);font-size:12px}.android-mechanism-dimension b:first-child{color:var(--sub)}
+.android-mechanism-pair details{background:var(--soft);padding:8px 10px;border-radius:6px}.android-mechanism-pair details p{margin-top:6px;color:var(--sub);font-size:13px}
+.android-mechanism-difference{color:var(--sub)}.android-mechanism-trial{font-size:13px;color:var(--sub)}.android-mechanism-trial b{color:var(--amber)}
+.android-mechanism-votes{display:flex;gap:6px;flex-wrap:wrap}.android-mechanism-votes button{font-size:13px;padding:5px 8px;min-height:34px}.android-mechanism-votes button[aria-pressed=true]{background:var(--tint);color:var(--accent);border-color:var(--accent)}
+.android-mechanism-cautions{border-left:3px solid var(--amber);padding-left:10px;color:var(--sub)}.android-mechanism-cautions p{font-size:13px;margin-top:6px}
 @media(prefers-color-scheme:dark){.local-danger{color:#ff9c93}}
 @media(max-width:350px){.local-counts button{font-size:12px;gap:6px}.local-counts button+button{padding-left:12px}}
+@media(max-width:350px){.android-local-tools{grid-template-columns:1fr}.android-mechanism-dimension{grid-template-columns:1fr}.android-mechanism-dimension b:not(:first-child){display:none}}
 .net-entry{display:flex;gap:12px;align-items:center;width:100%;white-space:normal;text-align:left;justify-content:flex-start;background:var(--tint);padding:12px 14px;color:var(--accent);border-radius:8px}
 .net-entry span{display:grid;gap:1px;flex:1;min-width:0}
 .net-entry b{font-size:16px;font-weight:650}

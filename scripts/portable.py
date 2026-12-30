@@ -23,6 +23,7 @@ def render(*, android=False):
         css += '\n' + (ROOT / 'android/study.css').read_text('utf-8')
         scripts.append(ROOT / 'android/online.js')
         scripts.append(ROOT / 'android/study.js')
+        scripts.append(ROOT / 'android/mechanism.js')
     scripts.append(UI / 'mobile.js')
     js = '\n'.join(f.read_text('utf-8') for f in scripts)
     license_text = (ROOT / 'licenses/LUCIDE.txt').read_text('utf-8')

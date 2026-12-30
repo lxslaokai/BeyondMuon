@@ -54,7 +54,7 @@ final class ResearchClient {
             c.setUseCaches(false);
             c.setConnectTimeout(10000);
             c.setReadTimeout(body == null ? 18000 : 55000);
-            c.setRequestProperty("User-Agent", "BeyondMuon/8.0 (Android; academic research)");
+            c.setRequestProperty("User-Agent", "BeyondMuon/10.2 (Android; academic research)");
             c.setRequestProperty("Accept", address.endsWith("/fullTextXML")?"application/xml":"application/json");
             if (deepSeek) c.setRequestProperty("Authorization", "Bearer " + secret);
             if (body != null) {

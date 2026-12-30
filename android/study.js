@@ -98,7 +98,7 @@ function createLocalStudy({view,sample,lab,row,navigate,deviceCheck}){
     view.innerHTML=`<div class="m-title local-title"><h1>我的研究</h1><button class="link local-danger" id="clearRecords" ${records.length||blocked?'':'disabled'}>清空记录</button></div>
       <p class="tiny">本机保存 ${records.length} / ${limit} 条 · 超出后移除最早记录</p>
       <button id="caseLibrary" class="link">${ico('LibraryBig')}创新档案</button>
-      ${historyRows(true)}${net.settings()}${deviceCheck()}<p class="tiny m-sub">BeyondMuon V9.3 · 卸载后本机记录将丢失</p>`;
+      ${historyRows(true)}${net.settings()}${deviceCheck()}<p class="tiny m-sub">BeyondMuon V10.2 · 卸载后本机记录将丢失</p>`;
     $('#checkService').textContent='本机优先 · 按次联网';
   }
   let onlineMode=false;
@@ -120,6 +120,7 @@ function createLocalStudy({view,sample,lab,row,navigate,deviceCheck}){
       <form class="local-search" id="localForm"><div class="field">${ico('Search')}<input id="localQuery" autocomplete="off" maxlength="160" aria-label="课题关键词" placeholder="课题关键词" enterkeyhint="search"></div>
       <button class="primary" id="localRun" type="submit">检索</button></form>
       <p class="local-label">${sample.papers.length} 条课程题录 · ${sample.comparisons.length} 组技术对照 · 本机规则</p>
+      <div class="android-local-tools"><button id="androidMechanismOpen" type="button">${ico('GitCompare')}机制对照<span>对象、触发条件、顺序</span></button></div>
       <div id="localStatus" role="status"></div><div id="localResults"></div>`;
     const input=$('#localQuery');input.value=draft;
     input.oninput=()=>{draft=input.value;};
@@ -191,6 +192,7 @@ function createLocalStudy({view,sample,lab,row,navigate,deviceCheck}){
     if(b.hasAttribute('data-example')){draft=examples[b.dataset.example];$('#localQuery').value=draft;$('#localQuery').focus();}
     if(b.id==='clearRecords')remove();
     if(b.id==='caseLibrary')Cases.open();
+    if(b.id==='androidMechanismOpen')window.BeyondMuonAndroidMechanism.open();
     if(b.hasAttribute('data-remove-record'))remove(Number(b.dataset.removeRecord));
   });
   return {show:route=>({home,account,study})[route]()};
