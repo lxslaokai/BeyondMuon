@@ -34,7 +34,7 @@ function comparison(h){
   return example.test(before)||compared.test(before)||versus.test(after);
 }
 
-function paragraphs(row,doc){
+export function paragraphs(row,doc){
   const p=doc.paper;
   if(doc.kind==='excerpt')return p.parts.filter(x=>/^正文第 /.test(x.label));
   return p.textPages.flatMap(x=>{
@@ -63,14 +63,18 @@ function patterns(groups){
   }));
 }
 
+export function* sentences(part){
+  let base=0;
+  for(const text of part.text.split(/(?<=[。！？!?；;\r\n])|(?<=\.)(?=\s+[^0-9\s])/)){
+    const words=text.trimStart();base+=text.length;
+    if(words)yield {words,pos:base-words.length};
+  }
+}
+
 function scan(parts,terms,anchors=[]){
   const hits=blank(terms),qualified=blank(terms);let together=null,joint=null;
   for(const part of parts){
-    let base=0;
-    for(const sentence of part.text.split(/(?<=[。！？!?；;\r\n])|(?<=\.)(?=\s+[^0-9\s])/)){
-      const at=base;base+=sentence.length;
-      const words=sentence.trimStart();if(!words)continue;
-      const pos=at+sentence.length-words.length;
+    for(const {words,pos} of sentences(part)){
       const adverse=negative.test(words);
       const local=[],affirmative=[];
       terms.forEach((group,j)=>{

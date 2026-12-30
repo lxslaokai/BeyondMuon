@@ -6,7 +6,7 @@ const norm=s=>clean(s).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/g
 const arxiv=s=>clean(s).match(/^(?:(?:https?:\/\/)?(?:www\.)?arxiv\.org\/(?:abs|pdf)\/|arxiv:\s*)?(\d{4}\.\d{4,5})(?:v\d+)?(?:\.pdf)?(?:[?#].*)?$/i)?.[1];
 const doi=s=>clean(s).toLowerCase().replace(/^(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)/,'').match(/^10\.\d{4,9}\/\S+$/)?.[0];
 const same=(a,b)=>!!a&&a===b;
-function related(a,b){
+export function related(a,b){
   return same(a.doc?.digest,b.doc?.digest)||same(a.doc?.code,b.doc?.code)||same(a.row.url,b.row.url)||
     same(arxiv(a.row.url),arxiv(b.row.url))||same(doi(a.row.url),doi(b.row.url))||
     (!a.row.ref.startsWith('T')&&!b.row.ref.startsWith('T')&&same(norm(a.row.title),norm(b.row.title)));
