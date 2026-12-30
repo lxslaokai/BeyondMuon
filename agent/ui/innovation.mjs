@@ -43,9 +43,13 @@ function findPair(all,groups){
   return null;
 }
 
+export function minimum(metric,value){
+  const raw=clean(value);
+  return clean(metric)&&/^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)&&Number.isFinite(+raw)&&+raw>0?+raw:null;
+}
+export const proposed=(settings,word)=>Object.hasOwn(settings.actions||{},word)?clean(settings.actions[word]):'';
 function experiment(features,settings,gap){
-  const metric=clean(settings.metric),lower=settings.direction==='lower',raw=clean(settings.threshold);
-  const threshold=metric&&/^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(raw)&&Number.isFinite(+raw)&&+raw>0?+raw:null;
+  const metric=clean(settings.metric),lower=settings.direction==='lower',threshold=minimum(metric,settings.threshold);
   const [a,b]=(gap?.features||[0,1]).map(i=>features[i]?.action);
   const arms=b?['00 · 两项都关',`10 · 仅 ${a}`,`01 · 仅 ${b}`,'11 · 两项同时开启']:
     ['0 · 原流程',`1 · 增加 ${a}`];
@@ -72,7 +76,7 @@ export function analyze({topic,idea,groups,results,settings={},errors={}}){
   const focus=all.find(u=>u.id===settings.focus)||lead||cautions[0]||best[0]||null;
   const rows=groups.map((g,i)=>{
     const term=g.join(' / '),hit=focus?.hits[i]||{positive:null,negative:null};
-    const action=clean(settings.actions?.[g[0]])||g[0];
+    const action=proposed(settings,g[0])||g[0];
     const question=!focus?'补入正文或编号权项':hit.negative?'核对否定对象、例外和适用条件':
       hit.positive?'核对执行主体、条件和先后顺序':'核对近义表述与未提取范围';
     return {term,action,hit,question};
@@ -113,7 +117,9 @@ export function report(m){
   const md=Evidence.md,{idea,focus}=m;
   const cite=h=>`${h.label} · 偏移 ${h.offset}：${h.quote}`;
   const evidence=h=>[h.positive&&cite(h.positive),h.negative&&'疑似否定 · '+cite(h.negative)].filter(Boolean).join('；')||'未定位';
+  const s=m.settings;
   const out=['# 创新与反证 · '+md(idea.title),'',`课题：${md(m.topic)} · 查询：${md(idea.hits.join(' / '))} · 未完成：${md(m.failed.join(' / ')||'无')}`,
+    '',`拟议条件：${md(s.condition||'待补')} · 目标：${md(s.effect||'待补')} · 主指标：${md(s.metric||'待补')}${s.metric?(s.direction==='lower'?'（越低越好）':'（越高越好）'):''} · 最低改善幅度：${minimum(s.metric,s.threshold)??'待补'}`,
     '',`可比对 ${m.read.length}/${m.results.length} 份 · 外部 ${m.external.length} 份 · 研究起点：${md(m.seedRefs.join('、')||'未识别')}`,
     '',md(m.headline)+'。'+md(m.next),'',boundary,'','## 技术差异 · '+(focus?md(focus.ref+' · '+focus.label+(focus.isBase?' · 研究起点':'')):'暂无对照'),
     '','| 拟议动作 | 检索词 | 原文线索 | 待核差异 |','|---|---|---|---|'];

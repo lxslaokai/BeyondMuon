@@ -66,6 +66,14 @@ async function test(){
   assert.equal(pair.lead.count,1);assert.equal(pair.trial.arms.length,4);assert.equal(pair.trial.ablations.length,2);
   assert.match(pair.trial.reject,/2\.5/);assert.match(pair.trial.reject,/降低/);
   assert.equal(build([a,b,paper('P12',both)]).gap,null);
+  const more=[...groups,['temperature']];
+  const hidden=review(source('T07'),{kind:'claims',ref:'T07',code:'US778899A1',
+    claims:'1. A method using a gated encoder and temperature.\n2. A device using a gated encoder and neighbor sampling.'},more);
+  const other=paper('P15','We use neighbor sampling with temperature.',{},more);
+  assert.equal(analyze({topic,idea,groups:more,results:[hidden,other]}).gap,null,'check non-leading claims before proposing a pair');
+  const special=analyze({topic,idea,groups:[['constructor']],results:[paper('P16','A constructor was used.',{},[['constructor']])],settings:{actions:{}}});
+  assert.equal(special.rows[0].action,'constructor','never read a draft from the object prototype');
+  assert.match(report(build([unread],{condition:'same compute',metric:'runtime ms',threshold:'0.8',direction:'lower'})),/runtime ms/);
   assert.equal(build([a,{...b,doc:{...b.doc,digest:a.doc.digest}}]).gap,null);
   assert.equal(build([a],{threshold:'-1',metric:'x'}).trial.threshold,null);
   const empty=analyze({topic,idea,groups:[],results:[paper('P13',both,{},[])]});

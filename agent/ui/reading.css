@@ -179,7 +179,7 @@
 @media(max-width:420px){.ev-ask{display:grid;grid-template-columns:minmax(0,1fr)}.ev-ask textarea{font-size:16px}.ev-piece{padding:9px}.desk-head>div{gap:2px}}
 .review-open{color:var(--accent);background:#ebf7f3;font-size:14px;font-weight:600;gap:7px}
 .review-actions{display:inline-flex;align-items:center;flex-wrap:wrap;gap:8px;max-width:100%}
-.finding .review-actions{margin-top:15px}
+.finding .review-actions,#innovationExample{margin-top:15px}
 .review-actions [data-innovation] svg{width:16px;color:var(--accent)}
 .review-open svg:last-child{width:14px}
 #modal:has(#reviewPanel){width:min(96vw,1110px);max-width:none;max-height:94dvh;scrollbar-width:thin}

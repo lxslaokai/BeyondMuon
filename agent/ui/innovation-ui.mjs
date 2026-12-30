@@ -1,4 +1,5 @@
-import {analyze,boundary,ordering,report} from './innovation.mjs';
+import {analyze,boundary,minimum,ordering,proposed,report} from './innovation.mjs';
+import {review} from './review.mjs';
 
 const tabs=[['compare','ScanSearch','差异与反证'],['draft','NotebookPen','修改与论证'],['trial','FlaskConical','判别实验']];
 const option=(id,title,selected)=>`<option value="${esc(id)}" ${id===selected?'selected':''}>${esc(title)}</option>`;
@@ -32,7 +33,7 @@ function matrix(m,quote){
   return `<div class="iv-main"><div class="iv-title"><h3>技术差异表</h3>
     ${f?`<select aria-label="切换对照材料或权项" id="ivCompare">${m.all.map(u=>option(u.id,`${u.ref} · ${u.label} · ${u.count}/${m.groups.length}${u.isBase?' · 研究起点':''}`,f.id)).join('')}</select>`:''}</div>
     ${f?`<div class="iv-source"><button class="link" data-open-ref="${esc(f.ref)}">${ico('FileText')}${esc(f.ref)} · ${esc(f.r.row.title)}${ico('ChevronRight')}</button>
-      <p class="tiny">${esc([f.isBase?'研究起点':f.r.row.relation,f.r.doc.code,f.r.row.ids.join(' / '),f.r.coverage].filter(Boolean).join(' · '))}</p></div>`:''}
+      <p class="tiny">${esc([f.isBase?'研究起点':f.r.row.relation,f.r.row.ids.join(' / '),f.r.coverage].filter(Boolean).join(' · '))}</p></div>`:''}
     <table id="ivMatrix"><thead><tr><th>拟议动作 / 检索词</th><th>原文线索</th><th>待核差异</th></tr></thead><tbody>
     ${m.rows.map(x=>`<tr><td>${esc(x.action)}${x.term!==x.action?`<small>${esc(x.term)}</small>`:''}</td>
       <td>${quote(x.hit.positive)}${quote(x.hit.negative,true)}${!x.hit.positive&&!x.hit.negative?`<span class="tiny">${f?'本单元未定位':'暂无原文'}</span>`:''}</td>
@@ -62,7 +63,7 @@ function editor(m){
   return `<div class="iv-editor"><h3>研究假设 <small>仅本页 · 未写入原任务</small></h3>
     <label>另标研究起点（自动识别项仍保留）<select class="entry" id="ivBase">${option('','仅自动识别',s.base)}
     ${m.read.map(r=>option(r.row.ref,r.row.ref+' · '+r.row.title,s.base)).join('')}</select></label>
-    <div class="iv-fields">${m.groups.map(([word],i)=>field('Action'+i,'拟议动作 · '+word,s.actions?.[word],word)).join('')}
+    <div class="iv-fields">${m.groups.map(([word],i)=>field('Action'+i,'拟议动作 · '+word,proposed(s,word),word)).join('')}
     ${field('Condition','输入或触发条件',s.condition,'例如：固定训练预算与数据划分')}${field('Effect','目标效果',s.effect,'例如：降低验证损失')}</div>
     <div class="iv-fields iv-metrics">${field('Metric','主指标（含单位）',s.metric,'例如：单步耗时 ms',64)}
       <label>改善方向<select class="entry" id="ivDirection">${option('higher','越高越好',s.direction)}${option('lower','越低越好',s.direction)}</select></label>
@@ -96,7 +97,7 @@ export function mount(root,input,s,index,showSource,mark){
   function apply(){
     const val=id=>get('#iv'+id).value.trim();
     const threshold=val('Threshold'),metric=val('Metric');
-    if(threshold&&(!metric||!/^(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(threshold)||!Number.isFinite(+threshold)||+threshold<=0)){
+    if(threshold&&minimum(metric,threshold)===null){
       get('#ivError').textContent='请填写主指标，并将最低改善幅度设为正数。';return;
     }
     if(settings.base!==val('Base'))delete settings.focus;
@@ -126,8 +127,36 @@ export function mount(root,input,s,index,showSource,mark){
     if(b.id==='ivApply')return apply();
     if(b.id==='ivExport'){
       const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([report(m)],{type:'text/markdown;charset=utf-8'}));
-      a.download=`BeyondMuon-创新与反证-${index+1}.md`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+      a.download=`BeyondMuon-创新与反证-${input.example?'合成示例':index+1}.md`;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);
     }
   };
   draw();
+}
+
+// The example goes through the same original-text scanner, never through the job or upload APIs.
+export function example(){
+  dialog('创新与反证 · 合成示例',`<div id="reviewPanel"><div class="rv-top"><select id="ivExampleCase" aria-label="权项引用条件">
+    <option value="chain">情形一 · 第 2 项明确引用第 1 项</option><option value="split">情形二 · 两项相互独立</option></select>
+    <span class="warn">虚构材料，不能作为查新证据</span></div><div id="innovationPanel"></div>
+    <details id="ivExampleText"><summary>合成材料原文</summary><p class="rv-text"></p></details></div>`);
+  const select=$('#ivExampleCase'),body=$('#ivExampleText');
+  const mark=(text,at,n)=>esc(text.slice(0,at))+'<mark>'+esc(text.slice(at,at+n))+'</mark>'+esc(text.slice(at+n));
+  const show=()=>{body.open=true;body.querySelector('summary').focus();body.scrollIntoView({block:'nearest'});};
+  function run(){
+    const linked=select.value==='chain',groups=[['大小筛选'],['分块压缩']];
+    const paragraph='读取每个文件的长度，通过大小筛选确定待处理文件。';
+    const claims='1. 一种文件处理方法，通过大小筛选确定待处理文件。\n2. '+
+      (linked?'根据权利要求 1 所述的方法，':'一种文件处理方法，')+'将文件按页划分后执行分块压缩。';
+    const row=(ref,title)=>({ref,title,ids:['R1'],relation:'直接反查',url:'',sources:[]});
+    const results=[review(row('P01','合成论文 · 文件选择'),{ref:'P01',kind:'excerpt',paper:{parts:[{label:'正文第 1 段',text:paragraph}]}},groups),
+      review(row('T01','合成专利 · 文件处理'),{ref:'T01',kind:'claims',code:'ZZ0000A1',claims},groups)];
+    const idea={title:'合成示例 · '+(linked?'单一引用链':'两条独立权项'),hits:['R1'],screen:{failed:[]},
+      risk:'两个动作可能只是常规搭配。先核对作用对象与执行次序，再检验计算开销。'};
+    const s={hypothesis:{condition:'固定文件集与压缩等级',effect:'降低单次归档耗时',metric:'单次耗时 ms',direction:'lower',threshold:'0.5',
+      actions:{'大小筛选':'按大小选取文件','分块压缩':'按页分块后压缩'}}};
+    body.open=false;body.querySelector('p').textContent='P01 · '+paragraph+'\n\nT01 · ZZ0000A1（虚构）\n'+claims;
+    mount($('#innovationPanel'),{topic:'虚构材料，不能作为查新证据',idea,groups,results,example:true},s,0,show,mark);
+    $('#modal').scrollTop=0;
+  }
+  select.onchange=run;run();
 }

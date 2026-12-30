@@ -131,6 +131,10 @@ async function openReview(i,analysis=false){
     if(state.data===data&&state.job===job&&!$('#modal').open)await panel.openReview(data,job,i,analysis);
   }catch(e){error(e);}
 }
+async function showInnovationExample(){
+  const panel=await import('./innovation-ui.mjs');
+  if(state.innovation&&state.mode==='demo'&&!$('#modal').open)panel.example();
+}
 function overview(d){
   const demo=d.mode==='demo';
   const top=d.levels?[...d.papers,...d.patents].filter(r=>r.relevance.level==='priority'):d.papers;
@@ -138,6 +142,7 @@ function overview(d){
     `<button class="rel-${k}" data-level="${k}" title="筛选${v}">${v}<strong>${d.levels[k]}</strong>${ico('ChevronRight')}</button>`).join('')}</div>`:'';
   const html=`<div class="section finding"><div class="row"><h2>${ico('ScanSearch')}${demo?'演示说明':'检索摘要'}</h2>${arrow('toIdeas',demo&&d.comparisons?.length?'查新对照 · '+d.comparisons.length+' 组':'查看查新依据')}</div>
     ${demo?repairEvidence(d.innovation):`<p>${esc(d.summary)}</p>${distribution}${reviewButton(d)}`}
+    ${demo&&state.innovation?`<button id="innovationExample" class="review-open">${ico('Lightbulb')}创新与反证 · 合成示例${ico('ChevronRight')}</button>`:''}
     ${d.repo?`<div class="item">${external(d.repo.url,d.repo.name)}<p>${esc(d.repo.description)}</p></div>`:''}</div>`;
   return html+(demo?confirmation(d.innovation)+'<h2>演示方案对照</h2>'+chart(d):`<div class="section"><div class="row"><h2>优先复核</h2>${arrow('toPapers','全部题录')}</div>
     ${top.slice(0,4).map(entry).join('')||'<p>暂无优先复核项，其他线索保留在全部题录中。</p>'}</div>`);
@@ -288,6 +293,7 @@ $('#layout').onclick=e=>{
   const go=btn.dataset.go;
   if(btn.dataset.original!==undefined){openReview(+btn.dataset.original);return;}
   if(btn.dataset.innovation!==undefined){openReview(+btn.dataset.innovation,true);return;}
+  if(btn.id==='innovationExample'){showInnovationExample().catch(error);return;}
   if(btn.dataset.level){
     render(state.data,'papers');
     $('#level').value=btn.dataset.level;$('#level').onchange();$('#level').focus();return;
@@ -575,6 +581,7 @@ async function init(){
   state.active=rows.find(r=>r.status==='running')?.id;
   if(state.active)$('#history span').textContent='任务进行中';
   const key=new URLSearchParams(location.search).get('job');
+  if(!key&&state.innovation&&new URLSearchParams(location.search).get('example')==='1')await showInnovationExample();
   if(key&&state.mode==='demo'){
     const job=rows.find(r=>r.id===key&&r.status==='done');
     if(job){
