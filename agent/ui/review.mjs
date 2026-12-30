@@ -18,7 +18,8 @@ export function scope(data,idea){
 const fields=[['方法',Lens.dimensions[0][1]],['公式',Lens.dimensions[1][1]],
   ['算法步骤',/\balgorithm\s*\d+|\bstep\s*\d+|\bpseudocode\b|算法\s*\d+|步骤\s*[一二三四五六七八九十\d]|伪代码/i],
   ['实验',/\b(?:experiments?|ablation|benchmark|evaluation|experimental results)\b|实验|消融|对照组|评估结果/i]];
-const negative=/\b(?:no|not|without|never|cannot|neither|unlike|excluding|avoids?|fail(?:ed|s)?|lack(?:s|ing)?)\b|不(?:采用|使用|含|包含|支持|能|需要)|未(?:采用|使用|包含|通过|引入)|无需|排除|失败|反例/i;
+export const negative=/\b(?:no|not|without|never|cannot|neither|unlike|excluding|avoids?|fail(?:ed|s)?|lack(?:s|ing)?)\b|不(?:采用|使用|含|包含|支持|能|需要)|未(?:采用|使用|包含|通过|引入)|无需|排除|失败|反例/i;
+export const reviewScope=(groups,results)=>JSON.stringify([groups,results.filter(r=>r.doc).map(r=>[r.row.ref,r.doc.at,r.doc.digest,r.doc.code,r.doc.url])]);
 const count=hits=>hits.filter(h=>h.positive).length;
 const blank=groups=>groups.map(()=>({positive:null,negative:null}));
 const merge=rows=>rows[0].map((_,i)=>({positive:rows.find(r=>r[i].positive)?.[i].positive||null,

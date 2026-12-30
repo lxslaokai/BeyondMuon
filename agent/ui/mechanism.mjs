@@ -1,5 +1,5 @@
 // Independent retrieval layer: no changes to literal counts or the counterevidence rank.
-import {paragraphs,sentences} from './review.mjs';
+import {negative,paragraphs,sentences} from './review.mjs';
 import {related} from './innovation.mjs';
 
 // Bind rules to the chosen features, never to every mention of an optimizer in a document.
@@ -12,7 +12,7 @@ const rules=[
   ['梯度裁剪',/梯度裁剪|裁剪梯度|\b(?:gradient clipping|clip(?:s|ped|ping)? (?:the )?gradients?)\b/i],
   ['梯度累积',/梯度累积|累加梯度|\b(?:gradient accumulation|accumulat(?:e[sd]?|ing) (?:the )?gradients?)\b/i],
   ['动量更新',/动量更新|更新动量|\b(?:momentum updates?|updat(?:e[sd]?|ing) (?:the )?momentum)\b/i],
-  ['Adam',/\badam\b(?![ -]?(?:w|s)\b)|\badaptive moment estimation\b/i],
+  ['Adam',/\badam\b(?![ ‐‑–—-]+(?:w|s)\b)|\badaptive moment estimation\b/i],
   ['Muon',/\bmuon\b/i],['Shampoo',/\bshampoo\b/i]
 ];
 const objects=[['更新矩阵',/更新矩阵|\bupdate matri(?:x|ces)\b/i],['权重矩阵',/权重矩阵|\bweight matri(?:x|ces)\b/i],
@@ -22,14 +22,24 @@ const objects=[['更新矩阵',/更新矩阵|\bupdate matri(?:x|ces)\b/i],['权�
 const conditions=[['大小超过阈值',/大小(?:超过|高于|大于)(?:阈值|门限)|\bsize (?:exceeds|is (?:above|greater than)) (?:the |a )?threshold\b/i],
   ['大小低于阈值',/大小(?:低于|小于)(?:阈值|门限)|\bsize (?:falls below|is (?:below|less than)) (?:the |a )?threshold\b/i],
   ['每步执行',/每(?:一)?步|\b(?:each|every) (?:training )?step\b/i]];
-const first=(text,table)=>table.find(([,pattern])=>pattern.test(text))?.[0]||'';
+// Mask compound names first, so 'gradient matrix' is not counted as two competing objects.
+function unique(text,table){
+  let value='';
+  for(const [name,pattern] of table){
+    if(!pattern.test(text))continue;
+    if(value)return null;
+    value=name;text=text.replace(new RegExp(pattern.source,'gi'),' ');
+  }
+  return value;
+}
 const applied=/\b(?:we|our (?:method|algorithm))\b.{0,65}\b(?:use[sd]?|appl(?:y|ies)|employs?|adopts?|perform[sd]?|computes?|compress(?:es)?|orthogonali[zs]e[sd]?|project[sd]?|implement[sd]?|clip[sp]?|accumulate[sd]?|update[sd]?)\b|\b(?:is|are|was|were) (?:used|applied|computed|orthogonali[zs]ed|compressed)\b|使用|采用|基于|执行|进行|通过|计算|应用|选取|裁剪梯度|更新动量|累加梯度/i;
 function caution(text,claim){
   const plain=text.replace(/([a-z])-\s+(?=[a-z])/gi,'$1');
-  if(/\b(?:no|not|without|neither|never|cannot|unlike|exclud\w*|avoid\w*|lack\w*|fail\w*)\b|n['’]t\b|并非|没有|不再|不(?:使用|采用|含|用|执行|进行|需要|支持)|未(?:用|采用|执行|使用|进行)|无需|避免|排除|失败/i.test(plain))return '疑似否定';
+  if(negative.test(plain)||/\b(?:exclud\w*|avoid\w*|lack\w*|fail\w*|instead of|rather than)\b|n['’]t\b|并非|而非|而不是|没有|不再|(?:不|未)(?:用|执行|进行|包括|计算|引入|涉及)|避免/i.test(plain))return '疑似否定';
+  if(/\b(?:otherwise|else|unless|whereas|instead|while|but|however)\b|否则|除非|反之|而是|但(?:是)?|相反/i.test(plain))return '分支或主体待核';
   if(/\b(?:compar\w+|baseline\w*|versus|vs|outperform\w*|against|e\.g|for example|such as|as in)\b|比较|对比|对照|基线|优于|例如|比如|相比/i.test(plain))return '比较或举例';
   if(/\b(?:may|might|would|could|should|can|possibly|hypothes\w*|potential\w*|future|whether|propose to|plan to)\b|可能|未来|可以|或许|拟采用|设想|计划|是否|[?？]/i.test(plain))return '假设或计划';
-  if(/\b(?:prior work|previous work|existing methods?|related work|et al|references)\b|已有研究|前人|相关工作|文献\s*\[|\[\d+(?:[,–-]\s*\d+)*\]/i.test(plain))return '引用或背景';
+  if(/\b(?:prior work|previous work|existing methods?|related work|et al|references)\b|已有研究|前人|相关工作|文献\s*\[|\[\d+(?:[,–-]\s*\d+)*\]|[（(][^)）]{0,60}\b(?:19|20)\d{2}[a-z]?\s*[)）]/i.test(plain))return '引用或背景';
   if(!applied.test(plain)&&!(claim&&/\b(?:comprising|using|applying|performing)\b|包括|包含/i.test(plain)))return '动作待核';
   return '';
 }
@@ -45,7 +55,7 @@ function sequence(text,hit){
 function features(groups){
   return groups.map(group=>{
     const rule=rules.find(([,re])=>group.some(x=>re.test(x)));
-    const aliases=group.map(Lens.expression);
+    const aliases=group.filter(x=>!rule?.[1].test(x)).map(Lens.expression);
     return {name:rule?.[0]||group[0],group,match(text){
       const hit=rule?.[1].exec(text);
       if(hit)return {hit,origin:'领域规则'};
@@ -62,10 +72,11 @@ function extract(r,base,queries,stats){
     if(words.length>480){stats.long++;continue;}
     for(const q of queries){
       const found=q.match(words);if(!found)continue;
-      const {hit,origin}=found,reason=caution(words,part.number);
+      const {hit,origin}=found,object=unique(words,objects),trigger=unique(words,conditions);
+      const reason=caution(words,part.number)||(object===null||trigger===null?'对象或条件待核':'');
       const h={...part,start:pos+hit.index,offset:(part.offset||0)+pos+hit.index,term:hit[0],within:hit.index,quote:words};
       const f={r,ref:r.row.ref,base,name:q.name,group:q.group,origin,h,reason,
-        object:first(words,objects),trigger:first(words,conditions),order:sequence(words,hit)};
+        object:reason?'':object,trigger:reason?'':trigger,order:reason?'':sequence(words,hit)};
       const signature=JSON.stringify([q.group,part.number,reason,f.object,f.trigger,f.order]);
       if(frames.has(signature)){stats.repeated++;continue;}
       frames.set(signature,f);
@@ -99,6 +110,8 @@ export function align(m){
   for(let i=0;i<eligible.length;i++)for(let j=i+1;j<eligible.length;j++){
     const a=eligible[i],b=eligible[j];
     if(a.group!==b.group||a.r===b.r||a.base&&b.base||related(a.r,b.r))continue;
+    if(a.r.doc.url&&a.r.doc.url===b.r.doc.url)continue;
+    if(a.r.doc.paper?.pmcid&&a.r.doc.paper.pmcid===b.r.doc.paper?.pmcid)continue;
     if(pairs.length===48){stats.extra++;continue;}
     pairs.push(pairOf(a,b));
   }

@@ -1,8 +1,8 @@
 import {align,decisions,dimensions,kinds,limits,markdown} from './mechanism.mjs';
-import {review} from './review.mjs';
+import {review,reviewScope} from './review.mjs';
 
 export function prepare(m,s){
-  const fingerprint=JSON.stringify([m.groups,m.results.filter(r=>r.doc).map(r=>[r.row.ref,r.doc.at,r.doc.digest,r.doc.code,r.doc.url])]);
+  const fingerprint=reviewScope(m.groups,m.results);
   const scope=JSON.stringify([fingerprint,m.seedRefs]);
   if(s.mechanism?.scope!==scope)s.mechanism={scope,fingerprint,votes:new Map(),index:0};
   const view=align(m),session=s.mechanism;

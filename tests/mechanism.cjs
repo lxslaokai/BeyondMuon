@@ -49,12 +49,29 @@ async function run(){
   assert.equal(split.pairs[0].kind,'incomplete');
   assert.equal(align(build([seed,claim('1. 一种根据大小超过阈值选择矩阵的方法。\n2. 根据权利要求 1 所述的方法，对矩阵执行分块压缩。')])).pairs[0].right.trigger,'');
   console.log('PASS: separate cautions, abstracts, metadata, seed copies, scope and single-claim isolation including linked claims.');
+  const exclude=align(build([seed,claim('1. 一种不包含分块压缩的矩阵处理方法。')]));
+  assert.equal(exclude.pairs.length,0);assert.equal(exclude.cautions[0].reason,'疑似否定');
+  const branch=align(build([seed,pdf('P02','若大小超过阈值，执行梯度裁剪，否则对矩阵执行分块压缩。')]));
+  assert.equal(branch.pairs.length,0);assert.equal(branch.cautions[0].trigger,'');
+  const citation=align(build([pdf('P01','我们使用梯度裁剪。'),pdf('P02','We use gradient accumulation, whereas Lee (2022) uses gradient clipping.')],[['梯度裁剪']]));
+  assert.equal(citation.pairs.length,0);assert.ok(citation.cautions.length);
+  console.log('PASS: negative claim, ambiguous branches and author-year comparisons never become adopted steps.');
   const alt=align(build([pdf('P13','We orthogonalize the update matrix.'),pdf('P14','对更新矩阵进行正交化。')],[['orthogonalized update']]));
   assert.equal(alt.pairs.length,1);assert.equal(alt.pairs[0].kind,'similar');
   const custom=align(build([pdf('P11','We apply the custom filter to gradients.'),pdf('P12','我们使用特殊过滤器处理梯度。')],[['custom filter','特殊过滤器']]));
   assert.equal(custom.pairs.length,1);assert.match(custom.pairs[0].left.origin,/自定义/);
   const neg=align(build([pdf('P11','We use AdamW for vector parameters.'),pdf('P12','We use Adam for vector parameters.')],[['Adam']]));
   assert.equal(neg.pairs.length,0);
+  const adam=text=>align(build([pdf('P11',text),pdf('P12','We use Adam for vector parameters.')],[['Adam']]));
+  for(const text of ['We use Adam-W for vector parameters.','We use Adam-S for vector parameters.',
+    'We use Muon for vector parameters instead of Adam.','We use gradient descent rather than Adam for vector parameters.']){
+    assert.equal(adam(text).pairs.length,0,text);
+  }
+  const mixed=adam('We apply Adam to matrix parameters and Muon to vector parameters.');
+  assert.ok(!mixed.pairs.length||mixed.pairs[0].left.object==='矩阵参数','do not borrow the other optimizer’s object');
+  const pmc=(ref,text)=>review(row(ref),{ref,kind:'excerpt',url:'https://europepmc.org/articles/PMC123',paper:{pmcid:'PMC123',parts:[{label:'正文第 1 段',text}]}},groups);
+  assert.equal(align(build([pmc('P03',sentence),pmc('P04',sentence)])).pairs.length,0,'one PMC source cannot provide an independent pair');
+  console.log('PASS: optimizer variants, substituted methods, mixed objects and duplicate open-text identities.');
   const maps=new Map([[pair.id,'different']]);const md=markdown(v,maps);
   assert.match(md,/人工：有区别/);assert.match(md,/P01.*第 1 页/);assert.match(md,/P02.*第 1 页/);assert.match(md,/未执行/);
   assert.equal(markdown(v,maps),md);assert.doesNotMatch(markdown(align(build([seed])),maps),/人工：有区别/);
