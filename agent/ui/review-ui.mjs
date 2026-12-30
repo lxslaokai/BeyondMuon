@@ -15,10 +15,13 @@ export async function openReview(data,job,index,analysis=false){
   let busy=false,results,current,totals,witnesses=[],docs;
   try{docs=new Map((await api('/api/reading/originals?job='+job)).map(doc=>[doc.ref,doc]));}
   catch(e){root.textContent=e.message;return;}
-  let innovation;
+  let innovation,batch;
   if(state.innovation){
     try{innovation=await import('./innovation-ui.mjs');}
     catch{analysis=false;}
+  }
+  if(state.batch&&innovation){
+    try{batch=await import('./batch-ui.mjs');}catch{/* Keep single-reference review available. */}
   }
   if(!root.isConnected)return;
   for(const ref of docs.keys())delete s.errors[ref];
@@ -30,10 +33,11 @@ export async function openReview(data,job,index,analysis=false){
   }
   function begin(){
     calculate();
-    root.innerHTML=`<div class="rv-top"><select id="reviewIdea" aria-label="选择创新思路">${data.ideas.map((v,i)=>
+    root.innerHTML=`<section id="batchPanel" hidden></section><div id="reviewWorkspace"><div class="rv-top"><select id="reviewIdea" aria-label="选择创新思路">${data.ideas.map((v,i)=>
       `<option value="${i}" ${i===index?'selected':''}>思路 ${i+1}　${esc(v.title)}</option>`).join('')}</select>
       ${button('reviewEdit','SlidersHorizontal','技术词')}${innovation?button('innovationOpen','Lightbulb','创新与反证','outline'):''}
-      ${button('reviewExport','Download','导出复核单','outline')}</div>
+      ${button('reviewExport','Download','导出复核单','outline')}${batch?button('batchOpen','Layers3','批量读取','primary'):''}</div>
+      ${state.batch&&innovation&&!batch?'<p class="warn">批量模块未加载，可单篇复核或刷新重试。</p>':''}
       ${state.innovation&&!innovation?'<p class="warn">分析模块未加载，请刷新后重试。原文复核仍可用。</p>':''}
       <div id="reviewEditor" hidden><label for="reviewTerms">技术词 · 每行一项，最多 6 项，近义词用 | 分隔</label>
       <textarea class="entry" id="reviewTerms" rows="4" maxlength="2000" spellcheck="false"></textarea>
@@ -45,7 +49,7 @@ export async function openReview(data,job,index,analysis=false){
       <select id="reviewFilter" aria-label="筛选资料"><option value="">全部</option><option value="P">论文</option>
       <option value="T">专利</option><option value="read">已读入</option></select></div>
       <div id="reviewSources" aria-label="候选来源"></div></div>
-      <section id="reviewDetail" aria-label="当前材料"></section></div>`;
+      <section id="reviewDetail" aria-label="当前材料"></section></div></div>`;
     get('#reviewTerms').value=s.terms;get('#reviewFilter').value=s.filter;get('#reviewSearch').value=s.query;
     get('#reviewSearch').oninput=e=>{s.query=e.target.value;list(true);};
     get('#reviewFilter').onchange=e=>{s.filter=e.target.value;list(true);};
@@ -78,8 +82,20 @@ export async function openReview(data,job,index,analysis=false){
     $('#dialogTitle').textContent=analysis?'创新与反证':'原文复核';
     get('#innovationOpen').innerHTML=analysis?ico('BookOpen')+'原文复核':ico('Lightbulb')+'创新与反证';
     $('#modal').scrollTop=0;
-    if(analysis)innovation.mount(panel,{topic:data.topic,idea,groups:s.groups,results,errors:s.errors},s,index,showSource,mark);
+    if(analysis)innovation.mount(panel,analysisInput(),s,index,showSource,mark);
     else panel.replaceChildren();
+  }
+  function analysisInput(){return {topic:data.topic,idea,groups:s.groups,results,errors:s.errors,history:s.history};}
+  function openBatch(){
+    const box=get('#batchPanel'),workspace=get('#reviewWorkspace'),title=$('#dialogTitle');
+    const previous=title.textContent;
+    workspace.hidden=true;box.hidden=false;title.textContent='批量读取原文';$('#modal').scrollTop=0;
+    batch.mount(box,job,analysisInput(),s,docs,(changed,compare)=>{
+      box.hidden=true;box.replaceChildren();workspace.hidden=false;title.textContent=previous;
+      if(compare){analysis=true;s.ivTab='cross';}
+      if(changed||compare){calculate();refresh();}
+      get(compare?'[data-iv-tab=cross]':'#batchOpen')?.focus({preventScroll:true});
+    });
   }
   function list(reset){
     const visible=results.filter(({row:r,doc})=>(s.filter==='read'?doc:r.ref.startsWith(s.filter))&&
@@ -171,7 +187,8 @@ export async function openReview(data,job,index,analysis=false){
   function back(){get('#reviewContext')?.remove();get('#reviewDetail').hidden=false;}
   root.onclick=e=>{
     const b=e.target.closest('button');if(!b||busy)return;
-    if(b.closest('#innovationPanel'))return;
+    if(b.closest('#innovationPanel,#batchPanel'))return;
+    if(b.id==='batchOpen'){back();openBatch();return;}
     if(b.id==='innovationOpen'){back();analysis=!analysis;view();return;}
     if(b.dataset.witness!==undefined){context(witnesses[+b.dataset.witness]);return;}
     if(b.id==='reviewExport'){

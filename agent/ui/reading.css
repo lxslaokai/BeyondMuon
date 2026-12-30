@@ -331,3 +331,64 @@
   #innovationPanel .iv-tabs svg{display:none}
   .iv-tabs button{padding-inline:0}
 }
+
+/* Confirmed originals and the one-unit-per-source comparison. */
+#batchPanel{overflow-wrap:anywhere;font-size:13px}
+.bt-head,.bt-tools,.bt-confirm,.bt-result{display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+.bt-head,.bt-confirm,.bt-result{justify-content:space-between}
+.bt-head h3{flex:1;min-width:125px;font-size:15px}
+.bt-head span,.bt-result{color:var(--sub)}
+.bt-tools{margin:12px 0;gap:8px 14px}
+#batchPanel .field{max-width:450px;min-width:145px;height:36px;margin:0;flex:1}
+#batchPanel .field input{font-size:14px}
+#batchPanel select{height:36px;padding:4px 9px}
+#batchPanel svg{width:16px;height:16px}
+#batchList,#batchResults{max-height:min(48dvh,480px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;border-block:1px solid var(--line)}
+#batchList .bt-item{display:grid;align-items:center;grid-template-columns:18px minmax(0,1fr) minmax(0,30%);gap:3px 12px;margin:0;cursor:pointer;padding:11px 12px;color:var(--ink);font-weight:500;font-size:14px}
+.bt-item+.bt-item,.bt-result+.bt-result{border-top:1px solid var(--line)}
+.bt-item:hover{background:var(--soft)}
+.bt-item:has(:checked){background:#eff8f5}
+.bt-item:has(:disabled:not(:checked)){opacity:.65}
+.bt-item input{margin:0;width:17px;height:17px;accent-color:var(--accent)}
+.bt-item b,.bt-result b{font:600 13px Consolas,monospace;color:var(--accent);margin-right:6px}
+.bt-item span:last-child,.bt-result{font-size:13px}
+#batchPanel small{display:block;color:var(--muted);font-size:12px;line-height:1.55;margin-top:2px;font-weight:400}
+#batchPanel .warn,#ivCross button.warn{color:var(--amber)}
+.bt-confirm{margin:14px 0 10px}
+#batchCount,.bt-ok{color:var(--accent);font-size:14px}
+#batchProgress{width:100%;height:9px;accent-color:var(--accent);margin:14px 0}
+.bt-result,#batchEmpty{padding:12px}
+.bt-result div{flex:1;min-width:140px}
+#batchFinish .primary{margin-left:auto}
+#ivCross table{table-layout:fixed;white-space:normal;margin-top:12px}
+#ivCross th,#ivCross td{vertical-align:top;text-align:left;padding:10px}
+#ivCross th:first-child{width:31%}
+#ivCross tbody th{background:transparent}
+#ivCross button{min-height:28px;padding:2px 0;line-height:1.55;justify-content:flex-start;text-align:left}
+#ivCross [data-proof]{align-items:flex-start;gap:5px}
+#ivCross [data-proof] svg{margin-top:3px}
+#ivCross .cx-title{font-size:12px;font-weight:400;color:var(--sub)}
+#ivCross .cx-summary h3{font-size:15px}
+#ivCross .cx-summary p{margin-top:3px}
+@media(max-width:900px){
+  #ivCross table,#ivCross tbody,#ivCross tr,#ivCross th,#ivCross td{display:block;width:100%!important}
+  #ivCross thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #ivCross tbody th{background:var(--soft);padding:6px 10px}
+  #ivCross td{display:grid;grid-template-columns:minmax(0,41%) minmax(0,1fr);gap:2px 10px;align-items:center;padding:7px 10px}
+  #ivCross td:before{content:attr(data-term);color:var(--sub);grid-row:1/4}
+  #ivCross .cx-title{min-height:22px}
+  .rv-top select{flex-basis:100%}
+}
+@media(max-width:640px){
+  #batchList .bt-item{grid-template-columns:18px minmax(0,1fr);gap:4px 10px;padding:10px 8px;align-items:start}
+  .bt-item input{margin-top:3px}
+  .bt-item span:last-child{grid-column:2;color:var(--sub)}
+  #batchPanel .field{flex:1 1 100%;max-width:none}
+  #batchPanel .field input{font-size:16px}
+  .bt-tools,.bt-confirm,.bt-head{gap:6px 10px}
+  .bt-head span{flex-basis:100%}
+  #batchList{max-height:39dvh}
+  #batchPanel .primary,#batchOpen{padding:8px 11px}
+  #innovationPanel .iv-tabs:has([data-iv-tab=cross]){display:grid;grid-template-columns:1fr 1fr;gap:2px 12px;width:100%}
+  #innovationPanel .iv-tabs:has([data-iv-tab=cross]) button{justify-content:center}
+}

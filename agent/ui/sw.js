@@ -1,9 +1,9 @@
 'use strict';
 // Install is the only cache writer. Never cache arbitrary responses from the running service.
-const prefix='beyondmuon-public-', version=prefix+'v10.0-public-1';
+const prefix='beyondmuon-public-', version=prefix+'v10.1-public-1';
 const files=['/','/style.css','/mobile.css','/icons.js','/app.js','/mobile.js',
   '/evidence.js','/lens.js','/lens-ui.js','/desk.js','/reading.css','/topics.js','/review.mjs','/review-ui.mjs',
-  '/innovation.mjs','/innovation-ui.mjs',
+  '/innovation.mjs','/innovation-ui.mjs','/batch.mjs','/batch-ui.mjs',
   '/manifest.webmanifest','/icon-192.png','/icon-512.png','/sample.json','/v5.json'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(version);

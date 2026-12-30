@@ -150,7 +150,7 @@ class WebTests(unittest.TestCase):
         self.assertNotEqual(self.request(route,{})[0],200)
 
     def test_identify_only_the_same_installation(self):
-        self.assertEqual(self.request('/api/health')[1]['version'], '10.0')
+        self.assertEqual(self.request('/api/health')[1]['version'], '10.1')
         self.assertTrue(web.same_instance(self.srv.server_port))
         with patch('agent.web.make_server', side_effect=OSError()):
             srv, port = web.locate(self.srv.server_port)
@@ -158,9 +158,11 @@ class WebTests(unittest.TestCase):
             self.assertEqual(port, self.srv.server_port)
 
     def test_analysis_capability_and_static_modules_are_not_a_remote_api(self):
+        self.assertIs(self.request('/api/health')[1]['batch'], True)
+        self.assertIs(web.health(True)['batch'], False)
         self.assertIs(self.request('/api/health')[1]['innovation'], True)
         self.assertIs(web.health(True)['innovation'], False)
-        for path in ('/innovation.mjs', '/innovation-ui.mjs'):
+        for path in ('/innovation.mjs', '/innovation-ui.mjs', '/batch.mjs', '/batch-ui.mjs'):
             self.assertEqual(self.request(path)[0], 200)
         self.assertEqual(self.request('/api/innovation')[0], 404)
 
@@ -210,6 +212,7 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.request('/api/settings')[0], 403)
         self.assertEqual(self.request('/api/reading/original',{})[0],403)
         self.assertEqual(self.request('/api/reading/originals?job='+'b'*16)[0],403)
+        self.assertEqual(self.request('/api/reading/plan?job='+'b'*16)[0],403)
         for path in ('/api/settings/save', '/api/settings/clear', '/api/exit'):
             self.assertEqual(self.request(path, {})[0], 403)
         job = {'topic':'companion graph'}

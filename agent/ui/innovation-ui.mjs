@@ -1,7 +1,8 @@
-import {analyze,boundary,minimum,ordering,proposed,report} from './innovation.mjs';
+import {analyze,boundary,cross,minimum,ordering,proposed,report} from './innovation.mjs';
 import {review} from './review.mjs';
 
 const tabs=[['compare','ScanSearch','差异与反证'],['draft','NotebookPen','修改与论证'],['trial','FlaskConical','判别实验']];
+if(state.batch)tabs.splice(1,0,['cross','Layers3','交叉比对']);
 const option=(id,title,selected)=>`<option value="${esc(id)}" ${id===selected?'selected':''}>${esc(title)}</option>`;
 const list=items=>`<ol>${items.map(x=>`<li>${esc(x)}</li>`).join('')}</ol>`;
 const action=(id,icon,text,kind='link')=>`<button type="button" class="${kind}" id="${id}">${ico(icon)}${text}</button>`;
@@ -42,6 +43,27 @@ function matrix(m,quote){
     ${m.gap?`<p class="iv-hypothesis"><b>待验证组合</b>　${m.gap.features.map((i,k)=>esc(m.rows[i].action)+' · '+esc(m.gap.refs[k])).join(' ＋ ')}</p>`:''}</div>`;
 }
 
+function comparison(m,proofs){
+  const {rows,summary}=cross(m);
+  const cell=(u,hit,i)=>{
+    const link=(h,label,kind)=>!h?'':`<button class="link ${kind}" data-proof="${proofs.push({h,u})-1}" title="${esc(h.quote)}">
+      ${ico(kind==='positive'?'FileText':'CircleAlert')}<span>${label}<small>${esc(h.label)}</small></span></button>`;
+    const content=link(hit.positive,'肯定线索','positive')+link(hit.comparison,'比较或举例','warn')+link(hit.negative,'疑似否定','warn');
+    return `<td data-term="${esc(m.rows[i].term)}">${content||'<span class="tiny">未定位</span>'}</td>`;
+  };
+  const limited=m.sources.filter(({r,error})=>error||['empty','unparsed'].includes(r.state));
+  return `<div id="ivCross"><div class="cx-summary"><h3>${esc(summary)}</h3>
+    <p class="tiny">研究起点 ${m.seedRefs.length} 份 · 外部 ${m.external.length} 份 · 读取或解析受限 ${limited.length} 份 · 仅题录 ${m.results.length-m.read.length-limited.length} 份</p></div>
+    ${rows.length&&m.groups.length?`<table><thead><tr><th scope="col">来源与最强单元</th>${m.rows.map(x=>`<th scope="col">${esc(x.term)}</th>`).join('')}</tr></thead><tbody>
+      ${rows.map(u=>`<tr data-cross="${esc(u.id)}"><th scope="row"><button class="link" data-unit="${esc(u.id)}">${esc(u.ref+' · '+u.label)} ${ico('ChevronRight')}</button>
+        <small>${esc(u.isBase?'研究起点':u.r.row.relation)} · ${u.count}/${m.groups.length}${u.r.state==='split'?' · 跨项分散':''}</small>
+        <button class="cx-title" data-open-ref="${esc(u.ref)}">${esc(u.r.row.title)}</button></th>${u.hits.map((h,i)=>cell(u,h,i)).join('')}</tr>`).join('')}
+    </tbody></table>`:''}
+    ${limited.length?`<details><summary>受限来源 · ${limited.length}</summary>${limited.map(({r,error})=>
+      `<button class="link" data-open-ref="${esc(r.row.ref)}">${esc(r.row.ref+' · '+(error||r.coverage))}</button>`).join('')}</details>`:''}
+    ${m.history.length?`<details><summary>近期批次 · ${m.history.length}</summary>${m.history.slice().reverse().map(batch=>`<p>${esc(stamp(batch[0].at))}　${esc(batch.map(e=>e.ref+' '+e.outcome).join(' · '))}</p>`).join('')}</details>`:''}</div>`;
+}
+
 function draft(m){
   return `<div id="ivDraft" class="iv-columns"><section><h3>修改建议</h3>${list(m.suggestions)}
     ${m.idea.risk?`<h3>原思路风险提示 · 未核实</h3><p>${esc(m.idea.risk)}</p>`:''}
@@ -77,7 +99,7 @@ export function mount(root,input,s,index,showSource,mark){
   let m,proofs;
   function quote(h,caution=''){
     if(!h)return '';
-    const n=proofs.push(h)-1;
+    const n=proofs.push({h,u:m.focus})-1;
     return `<div class="rv-quote"><button class="link" data-proof="${n}" title="展开原文上下文">${ico('FileText')}${esc(h.label)}</button>
       ${caution?`<b class="warn">${caution}</b>`:''}<span>${mark(h.quote,h.within,h.term.length)}</span></div>`;
   }
@@ -89,7 +111,7 @@ export function mount(root,input,s,index,showSource,mark){
       <div class="iv-bar"><div class="iv-tabs" role="group" aria-label="分析视图">${tabs.map(([key,icon,title])=>
         `<button data-iv-tab="${key}" aria-pressed="${key===tab}">${ico(icon)}${title}</button>`).join('')}</div>
         <div>${action('ivSettings','SlidersHorizontal','研究假设')}${action('ivExport','Download','导出分析单')}</div></div>
-      ${tab==='compare'?`<div class="iv-layout">${matrix(m,quote)}${side(m)}</div>`:tab==='draft'?draft(m):trial(m)}
+      ${tab==='compare'?`<div class="iv-layout">${matrix(m,quote)}${side(m)}</div>`:tab==='cross'?comparison(m,proofs):tab==='draft'?draft(m):trial(m)}
       <p class="tiny iv-foot">${boundary} 导出含原句和本页假设。</p></div>`;
     const select=get('#ivCompare');
     if(select)select.onchange=()=>{settings.focus=select.value;draw();get('#ivCompare').focus({preventScroll:true});};
@@ -107,9 +129,9 @@ export function mount(root,input,s,index,showSource,mark){
   }
   let restore;
   function context(button){
-    const h=proofs[+button.dataset.proof],u=m.focus;
+    const {h,u}=proofs[+button.dataset.proof];
     const ctx=document.createElement('div');ctx.id='ivContext';
-    ctx.innerHTML=`<div class="rv-tools">${action('ivBack','ChevronLeft','返回差异表')}<b>${esc(u.ref+' · '+h.label)}</b></div>
+    ctx.innerHTML=`<div class="rv-tools">${action('ivBack','ChevronLeft',s.ivTab==='cross'?'返回交叉比对':'返回差异表')}<b>${esc(u.ref+' · '+h.label)}</b></div>
       <h3>${esc(u.r.row.title)}</h3><p class="rv-text">${mark(h.text,h.start,h.term.length)}</p>`;
     const pos=$('#modal').scrollTop;
     restore=()=>{ctx.remove();get('.iv-content').hidden=false;button.focus({preventScroll:true});$('#modal').scrollTop=pos;};
