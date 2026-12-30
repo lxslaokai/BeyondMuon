@@ -24,6 +24,8 @@ async function test(){
   const p=plan(model,snapshot);
   assert.equal(p.free,3);assert.equal(p.items.find(i=>i.ref==='P03').reason,'编号重复');
   assert.deepEqual(p.recommended,['P02','T01','P12']);
+  assert.deepEqual(plan(model,{...snapshot,taken:['P12','T02','P10']}).recommended,['P02','T01'],
+    'do not pad a high-priority selection with merely possible matches');
   assert.deepEqual(p.retry,['P06']);assert.ok(p.items.find(i=>i.ref==='P07').reason);
   assert.ok(!p.items.some(i=>['P08','P09'].includes(i.ref)));
   assert.equal(plan(model,{...snapshot,limit:5}).recommended.length,0);

@@ -22,9 +22,10 @@ export function plan(m,{targets,taken,limit,busy}){
     seen.add(id);
   }
   const available=items.filter(i=>!i.reason),retry=available.filter(i=>i.error).slice(0,free).map(i=>i.ref);
-  const pool=available.filter(i=>!i.base&&!i.extra&&!i.error&&i.level<=1);
+  const candidates=available.filter(i=>!i.base&&!i.extra&&!i.error&&i.level<=1);
+  const pool=candidates.filter(i=>i.level===candidates[0].level);
   // Balance equally relevant papers and patents, without promoting a weaker match.
-  const other=pool.findIndex(i=>i.level===pool[0].level&&i.ref[0]!==pool[0].ref[0]);
+  const other=pool.findIndex(i=>i.ref[0]!==pool[0].ref[0]);
   if(other>1)pool.splice(1,0,...pool.splice(other,1));
   const recommended=pool.slice(0,Math.min(3,free)).map(i=>i.ref);
   return {items,free,limit,busy,recommended,retry};
