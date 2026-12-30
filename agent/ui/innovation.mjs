@@ -17,14 +17,23 @@ function baseline(r,topic,base){
 }
 const rank=(a,b)=>b.count-a.count||b.strength-a.strength||Number(a.mixed)-Number(b.mixed)||
   Number(b.direct)-Number(a.direct)||a.ref.localeCompare(b.ref)||a.number-b.number;
+// Keep the literal V9.5 witness, but quarantine explicit examples and comparisons.
+function qualify(hit){
+  const h=hit.positive;if(!h)return hit;
+  const before=h.quote.slice(0,h.within),after=h.quote.slice(h.within+h.term.length);
+  const example=/(?:\b(?:as in|such as|e\.g\.|for example|versus|vs\.?|compared (?:with|to)|outperforms?|against)\s*(?:an? |the )?|例如|比如|优于|相较于)\s*$/i;
+  const comparison=/\b(?:compare|compares|comparing|comparison of)\b[^.;。；]{0,75}$|(?:对比|比较)[^。；]{0,40}$/i;
+  const versus=/^\s*(?:\b(?:versus|vs\.?|outperforms?|as (?:a |the )?baseline)\b|作为(?:基线|对照)|相比)/i;
+  return example.test(before)||comparison.test(before)||versus.test(after)?{...hit,positive:null,comparison:h}:hit;
+}
 function units(r,isBase){
   const ref=r.row.ref;
   return (r.units||[r]).map(u=>{
     const chain=!!r.units&&u.count>u.own;
     const path=chain?u.path.join(' → '):u.number;
     const label=r.units?`权利要求 ${path}`:r.state==='sentence'?'同句':r.state==='paper'?'同篇分处':'正文';
-    const mixed=u.hits.some(h=>h.negative);
-    return {r,ref,isBase,id:ref+(u.number?':'+u.number:''),number:u.number||0,label,hits:u.hits,count:u.count,mixed,
+    const hits=u.hits.map(qualify),mixed=hits.some(h=>h.negative||h.comparison);
+    return {r,ref,isBase,id:ref+(u.number?':'+u.number:''),number:u.number||0,label,hits,count:hits.filter(h=>h.positive).length,mixed,
       strength:r.units?(chain?2:3):r.state==='sentence'?3:1,direct:r.row.relation==='直接反查'};
   }).sort(rank);
 }
@@ -33,7 +42,7 @@ function units(r,isBase){
 function findPair(all,groups){
   const positive=(u,i)=>u.hits[i].positive&&!u.hits[i].negative;
   for(let i=0;i<groups.length;i++)for(let j=i+1;j<groups.length;j++){
-    if(all.some(u=>u.hits[i].positive&&u.hits[j].positive))continue;
+    if(all.some(u=>[i,j].every(k=>u.hits[k].positive||u.hits[k].comparison)))continue;
     for(const a of all){
       if(!positive(a,i))continue;
       const b=all.find(u=>positive(u,j)&&!related(a.r,u.r));
@@ -63,7 +72,7 @@ function experiment(features,settings,gap){
 }
 
 export const boundary='词语重合不代表技术等同。未定位不证明首创，以下内容不是授权结论。';
-export const ordering='每份材料取最强单元，按肯定词组数排序；同数时同句或单项优先，其次单链、同篇分处，再看否定提示和查询关系。';
+export const ordering='每份材料取最强单元。疑似否定、比较或举例不计入肯定词组数。同数时同句或单项优先，其次单链、同篇分处，再看语境提示和查询关系。';
 export function analyze({topic,idea,groups,results,settings={},errors={}}){
   const bases=results.filter(r=>baseline(r,topic,settings.base));
   const isBase=r=>bases.some(b=>b===r||related(b,r));
@@ -77,7 +86,7 @@ export function analyze({topic,idea,groups,results,settings={},errors={}}){
   const rows=groups.map((g,i)=>{
     const term=g.join(' / '),hit=focus?.hits[i]||{positive:null,negative:null};
     const action=proposed(settings,g[0])||g[0];
-    const question=!focus?'补入正文或编号权项':hit.negative?'核对否定对象、例外和适用条件':
+    const question=!focus?'补入正文或编号权项':hit.comparison?'区分实际步骤与举例或对照方法':hit.negative?'核对否定对象、例外和适用条件':
       hit.positive?'核对执行主体、条件和先后顺序':'核对近义表述与未提取范围';
     return {term,action,hit,question};
   });
@@ -93,7 +102,7 @@ export function analyze({topic,idea,groups,results,settings={},errors={}}){
     !lead?'外部原文未定位肯定用法':!missing.length?`优先核对 ${lead.ref} 的完整语境`:`先核对 ${lead.ref}，还有 ${missing.length} 项待查`;
   const next=!rows.length?'技术词为空，暂不生成实验。':!read.length?'题录和摘要不进入差异表。':
     !external.length?`${seedRefs.join('、')} 是研究起点，不计入外部反证。`:
-    !lead?'补查同义词和否定句的上下文，不能据此排除已有方案。':`${lead.label} · ${lead.count}/${rows.length} 项有肯定线索${lead.mixed?'，同时有疑似否定表述':''}。`;
+    !lead?'补查同义词和上下文，不能据此排除已有方案。':`${lead.label} · ${lead.count}/${rows.length} 项有肯定线索${lead.mixed?'，另有语境待核':''}。`;
   const suggestions=[];
   if(failed.length)suggestions.push(`补查 ${failed.join('、')}，失败查询不按零结果处理。`);
   if(!read.length||!rows.length)suggestions.push(!read.length?'先取得对应原文，再比较方法；不要把摘要改写为差异。':'先把方法拆成可检索的操作。');
@@ -106,7 +115,7 @@ export function analyze({topic,idea,groups,results,settings={},errors={}}){
     suggestions.push(`改写为可检验假设：在${condition||'待限定的输入条件'}下，${rows.map(x=>x.action).join('、')}能否${effect||'产生可复测的收益'}？`);
   }
   const reasoning=[['对照起点',lead?`${lead.ref} · ${lead.r.row.title} · ${lead.label}。仅为优先核对对象，技术目的和公开时间未核。`:'缺少带肯定线索的外部材料，不能指定最接近的方案。'],
-    ['区别与证据',lead?`已定位词语：${common.join('、')}。${missing.length?`本单元待查：${missing.join('、')}，还不能认定为区别特征。`:'尚未核实操作之间的关系，不能只凭词语判定方案相同。'}${lead.mixed?' 须先排除否定语境。':''}`:'目前没有足够的外部原文支持区别判断。'],
+    ['区别与证据',lead?`已定位词语：${common.join('、')}。${missing.length?`本单元待查：${missing.join('、')}，还不能认定为区别特征。`:'尚未核实操作之间的关系，不能只凭词语判定方案相同。'}${lead.mixed?' 须复核比较、举例或否定语境。':''}`:'目前没有足够的外部原文支持区别判断。'],
     ['拟解决的问题',condition&&effect?`在${condition}下，如何${effect}？这是待验证目标，不是已证实效果。`:'待补输入条件与目标效果，避免把拟采用的手段写成技术问题。'],
     ['组合动机',gap?`分别复核 ${gap.refs.join(' 和 ')} 的输入输出能否衔接、是否存在明确组合建议或相反约束。`:'查找同一任务下采用这些步骤的明确提示、兼容条件与反向证据。仅凭词频不能断言有或没有技术启示。'],
     ['尚缺证据',`核实公开日期、原始版本、公报及同预算对照结果。${failed.length?'未完成查询：'+failed.join('、')+'。':''}`]];
@@ -116,7 +125,7 @@ export function analyze({topic,idea,groups,results,settings={},errors={}}){
 export function report(m){
   const md=Evidence.md,{idea,focus}=m;
   const cite=h=>`${h.label} · 偏移 ${h.offset}：${h.quote}`;
-  const evidence=h=>[h.positive&&cite(h.positive),h.negative&&'疑似否定 · '+cite(h.negative)].filter(Boolean).join('；')||'未定位';
+  const evidence=h=>[h.positive&&cite(h.positive),h.comparison&&'比较或举例 · '+cite(h.comparison),h.negative&&'疑似否定 · '+cite(h.negative)].filter(Boolean).join('；')||'未定位';
   const s=m.settings;
   const out=['# 创新与反证 · '+md(idea.title),'',`课题：${md(m.topic)} · 查询：${md(idea.hits.join(' / '))} · 未完成：${md(m.failed.join(' / ')||'无')}`,
     '',`拟议条件：${md(s.condition||'待补')} · 目标：${md(s.effect||'待补')} · 主指标：${md(s.metric||'待补')}${s.metric?(s.direction==='lower'?'（越低越好）':'（越高越好）'):''} · 最低改善幅度：${minimum(s.metric,s.threshold)??'待补'}`,
@@ -131,7 +140,7 @@ export function report(m){
     u.hits.forEach((h,i)=>out.push(`- ${md(m.rows[i].term)}：${md(evidence(h))}`));
   };
   m.ranked.forEach(unit);
-  if(m.cautions.length){out.push('','## 仅有疑似否定的单元 · 不作肯定反证');m.cautions.forEach(unit);}
+  if(m.cautions.length){out.push('','## 语境待核 · 不作肯定反证');m.cautions.forEach(unit);}
   if(m.gap){out.push('','## 组合假设的独立出处');m.gap.sources.forEach(unit);}
   out.push('','## 修改建议','',...m.suggestions.map(x=>'- '+md(x)));
   if(idea.risk)out.push('','原思路风险提示（未核实）：'+md(idea.risk));

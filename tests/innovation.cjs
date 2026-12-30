@@ -34,6 +34,13 @@ async function test(){
   const negative=paper('P04','We do not use a gated encoder or neighbor sampling.');
   const caution=build([negative]);assert.equal(caution.lead,null);assert.equal(caution.cautions.length,1);
   assert.ok(caution.rows[0].hit.negative);assert.match(report(caution),/疑似否定/);
+  const example=paper('P21','Updates as in a gated encoder. We compare against neighbor sampling.');
+  const contrasted=build([example]);assert.equal(contrasted.lead,null,'example and comparator are not adopted steps');
+  assert.equal(contrasted.rows[0].hit.comparison.page,7);assert.match(report(contrasted),/比较或举例/);
+  assert.equal(example.count,2,'V9.5 literal witnesses must not be changed');
+  const versus=paper('P22','We compare a gated encoder with neighbor sampling.');
+  assert.equal(build([versus]).lead,null);
+  assert.equal(build([paper('P23','We use a gated encoder to compare against neighbor sampling.')]).lead.count,1);
   console.log('PASS: unread, failed and unparsed sources, seed identity, PDF duplicates, negative-only signals.');
 
   const term1='1. A method comprising a gated encoder.\n';
@@ -62,6 +69,7 @@ async function test(){
 
   const a=paper('P10','We use an encoding gate.'),b=paper('P11','We use neighbor sampling.');
   const pair=build([a,b],{condition:'noisy <input>',metric:'latency | ms',direction:'lower',threshold:'2.5'});
+  assert.equal(build([a,example]).gap,null,'no hypothesis from a comparator alone');
   assert.deepEqual(pair.gap.features,[0,1]);assert.deepEqual(pair.gap.refs,['P10','P11']);
   assert.equal(pair.lead.count,1);assert.equal(pair.trial.arms.length,4);assert.equal(pair.trial.ablations.length,2);
   assert.match(pair.trial.reject,/2\.5/);assert.match(pair.trial.reject,/降低/);

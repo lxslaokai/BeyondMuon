@@ -17,11 +17,11 @@ function side(m){
   const next=pending(m),failed=m.sources.filter(x=>x.error||['empty','unparsed'].includes(x.r.state));
   const card=(u,i)=>`<button data-unit="${esc(u.id)}" aria-pressed="${u.id===m.focus?.id}">
     <span><b>${i+1}.　${esc(u.ref)}</b>${esc(u.label)}<strong>${u.count}/${m.groups.length}</strong></span>
-    ${esc(u.r.row.title)}<small>${esc(u.r.row.relation)} · ${esc(u.r.row.ids.join(' / '))}${u.mixed?' · 疑似否定':''}${u.r.state==='split'?' · 跨项分散':''}</small></button>`;
+    ${esc(u.r.row.title)}<small>${esc(u.isBase?'研究起点':u.r.row.relation)} · ${esc(u.r.row.ids.join(' / '))}${u.mixed?' · 语境待核':''}${u.r.state==='split'?' · 跨项分散':''}</small></button>`;
   return `<div class="iv-side"><h3>外部反证候选 <span>${m.ranked.length}</span></h3>
     <div id="ivRanking">${m.ranked.map(card).join('')||'<p class="tiny">暂无带肯定线索的外部材料。</p>'}</div>
     ${m.ranked.length?`<details><summary>排序依据</summary>${ordering}</details>`:''}
-    ${m.cautions.length?`<details><summary>仅有疑似否定 · ${m.cautions.length} 个单元</summary>${m.cautions.map(card).join('')}</details>`:''}
+    ${m.cautions.length?`<details><summary>比较、举例或否定 · ${m.cautions.length} 个单元</summary>${m.cautions.map(card).join('')}</details>`:''}
     ${next?`<div class="iv-next"><h3>下一份待核原文</h3><p class="tiny">${esc(next.r.row.relevance?.label||'仅题录')} · ${esc(next.r.row.relation)}</p>
       <p>${esc(next.r.row.title)}</p><button id="ivNext" data-open-ref="${esc(next.r.row.ref)}" class="link">${ico('BookOpen')}查看 ${esc(next.r.row.ref)} 题录${ico('ChevronRight')}</button></div>`:''}
     ${failed.length?`<details><summary class="warn">读取或解析受限 · ${failed.length}</summary>${failed.map(({r,error})=>
@@ -36,7 +36,7 @@ function matrix(m,quote){
       <p class="tiny">${esc([f.isBase?'研究起点':f.r.row.relation,f.r.row.ids.join(' / '),f.r.coverage].filter(Boolean).join(' · '))}</p></div>`:''}
     <table id="ivMatrix"><thead><tr><th>拟议动作 / 检索词</th><th>原文线索</th><th>待核差异</th></tr></thead><tbody>
     ${m.rows.map(x=>`<tr><td>${esc(x.action)}${x.term!==x.action?`<small>${esc(x.term)}</small>`:''}</td>
-      <td>${quote(x.hit.positive)}${quote(x.hit.negative,true)}${!x.hit.positive&&!x.hit.negative?`<span class="tiny">${f?'本单元未定位':'暂无原文'}</span>`:''}</td>
+      <td>${quote(x.hit.positive)}${quote(x.hit.comparison,'比较或举例')}${quote(x.hit.negative,'疑似否定')}${!x.hit.positive&&!x.hit.comparison&&!x.hit.negative?`<span class="tiny">${f?'本单元未定位':'暂无原文'}</span>`:''}</td>
       <td>${esc(x.question)}</td></tr>`).join('')}</tbody></table>
     ${f?.r.state==='split'?'<p class="warn">其余线索分散在其他权项，未合并计入当前单元。</p>':''}
     ${m.gap?`<p class="iv-hypothesis"><b>待验证组合</b>　${m.gap.features.map((i,k)=>esc(m.rows[i].action)+' · '+esc(m.gap.refs[k])).join(' ＋ ')}</p>`:''}</div>`;
@@ -75,11 +75,11 @@ export function mount(root,input,s,index,showSource,mark){
   const get=sel=>root.querySelector(sel);
   const settings=s.hypothesis??={};
   let m,proofs;
-  function quote(h,negative=false){
+  function quote(h,caution=''){
     if(!h)return '';
     const n=proofs.push(h)-1;
     return `<div class="rv-quote"><button class="link" data-proof="${n}" title="展开原文上下文">${ico('FileText')}${esc(h.label)}</button>
-      ${negative?'<b class="warn">疑似否定</b>':''}<span>${mark(h.quote,h.within,h.term.length)}</span></div>`;
+      ${caution?`<b class="warn">${caution}</b>`:''}<span>${mark(h.quote,h.within,h.term.length)}</span></div>`;
   }
   function draw(tab=s.ivTab||'compare'){
     s.ivTab=tab;proofs=[];m=analyze({...input,settings});
