@@ -22,7 +22,17 @@ const negative=/\b(?:no|not|without|never|cannot|neither|unlike|excluding|avoids
 const count=hits=>hits.filter(h=>h.positive).length;
 const blank=groups=>groups.map(()=>({positive:null,negative:null}));
 const merge=rows=>rows[0].map((_,i)=>({positive:rows.find(r=>r[i].positive)?.[i].positive||null,
+  comparison:rows.find(r=>r[i].comparison)?.[i].comparison||null,
   negative:rows.find(r=>r[i].negative)?.[i].negative||null}));
+
+// Select literal and context-qualified witnesses independently, before any same-sentence preference.
+function comparison(h){
+  const before=h.quote.slice(0,h.within).replace(/([a-z])-\s+(?=[a-z])/gi,'$1'),after=h.quote.slice(h.within+h.term.length);
+  const example=/(?:\b(?:as in|such as|e\.g\.|for example|versus|vs\.?|compared (?:with|to)|outperforms?|against)\s*(?:an? |the )?|例如|比如|优于|相较于)\s*$/i;
+  const compared=/\b(?:compare|compares|comparing|comparisons? (?:of|between|with|against|across))\b[^.;。；]{0,75}$|(?:对比|比较)[^。；]{0,40}$/i;
+  const versus=/^\s*(?:\b(?:versus|vs\.?|outperforms?|as (?:a |the )?baseline)\b|作为(?:基线|对照)|相比)/i;
+  return example.test(before)||compared.test(before)||versus.test(after);
+}
 
 function paragraphs(row,doc){
   const p=doc.paper;
@@ -54,7 +64,7 @@ function patterns(groups){
 }
 
 function scan(parts,terms,anchors=[]){
-  const hits=blank(terms);let together=null;
+  const hits=blank(terms),qualified=blank(terms);let together=null,joint=null;
   for(const part of parts){
     let base=0;
     for(const sentence of part.text.split(/(?<=[。！？!?；;\r\n])|(?<=\.)(?=\s+[^0-9\s])/)){
@@ -62,7 +72,7 @@ function scan(parts,terms,anchors=[]){
       const words=sentence.trimStart();if(!words)continue;
       const pos=at+sentence.length-words.length;
       const adverse=negative.test(words);
-      const local=[];
+      const local=[],affirmative=[];
       terms.forEach((group,j)=>{
         for(const pattern of group){
           const m=pattern.exec(words);if(!m)continue;
@@ -75,10 +85,16 @@ function scan(parts,terms,anchors=[]){
           h.score=Number(technical.test(words))+Number(!/\bet al\b/i.test(words));
           if(!hits[j][key]||hits[j][key].score<h.score)hits[j][key]=h;
           if(!caution)local.push(h);
+          const category=!caution&&comparison(h)?'comparison':key;
+          if(category==='positive')affirmative.push(h);
+          const applied=/\bwe\b[^.;]{0,60}\b(?:use|apply|adopt|implement|introduce|employ)\s+(?:an? |the )?$|(?:我们|本文).{0,24}(?:使用|采用|应用)$/i;
+          h.contextScore=h.score+(category==='positive'&&applied.test(before)?3:0);
+          if(!qualified[j][category]||qualified[j][category].contextScore<h.contextScore)qualified[j][category]=h;
           break;
         }
       });
       if(!together&&terms.length&&local.length===terms.length&&!adverse&&words.length<=480)together=local;
+      if(!joint&&terms.length&&affirmative.length===terms.length&&!adverse&&words.length<=480)joint=affirmative;
       anchors.forEach((a,j)=>{
         const m=fields[j][1].exec(words);if(!m)return;
         const near=part.text.slice(pos+m.index,pos+m.index+170);
@@ -93,7 +109,8 @@ function scan(parts,terms,anchors=[]){
     }
   }
   if(together)together.forEach((h,i)=>hits[i].positive=h);
-  return {hits,same:!!together,count:count(hits)};
+  if(joint)joint.forEach((h,i)=>qualified[i].positive=h);
+  return {hits,same:!!together,count:count(hits),qualified,joint:!!joint};
 }
 
 function rights(doc,terms){
@@ -104,12 +121,13 @@ function rights(doc,terms){
     return {state:'unparsed',coverage:'疑似多条权项在同一行，编号边界待核'};
   const links=Lens.dependencies(claims);
   const parts=claims.map(c=>({text:c.text,label:`权利要求 ${c.number}`,number:c.number}));
-  const direct=parts.map(p=>scan([p],terms).hits);
+  const scanned=parts.map(p=>scan([p],terms)),direct=scanned.map(r=>r.hits);
   const units=parts.map((part,i)=>{
     const path=links[i].path.map(j=>parts[j].number);
     const hits=merge(links[i].path.map(j=>direct[j]));
+    const qualified=merge(links[i].path.map(j=>scanned[j].qualified));
     const label=links[i].status==='linked'?'引用关系 '+path.join(' → '):links[i].label;
-    return {...part,label:part.label+' · '+label,hits,path,count:count(hits),own:count(direct[i])};
+    return {...part,label:part.label+' · '+label,hits,qualified,path,count:count(hits),own:count(direct[i])};
   });
   const best=units.slice().sort((a,b)=>b.count-a.count||b.own-a.own||a.path.length-b.path.length)[0];
   const union=merge(direct);

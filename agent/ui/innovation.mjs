@@ -17,24 +17,15 @@ function baseline(r,topic,base){
 }
 const rank=(a,b)=>b.count-a.count||b.strength-a.strength||Number(a.mixed)-Number(b.mixed)||
   Number(b.direct)-Number(a.direct)||a.ref.localeCompare(b.ref)||a.number-b.number;
-// Keep the literal V9.5 witness, but quarantine explicit examples and comparisons.
-function qualify(hit){
-  const h=hit.positive;if(!h)return hit;
-  const before=h.quote.slice(0,h.within),after=h.quote.slice(h.within+h.term.length);
-  const example=/(?:\b(?:as in|such as|e\.g\.|for example|versus|vs\.?|compared (?:with|to)|outperforms?|against)\s*(?:an? |the )?|例如|比如|优于|相较于)\s*$/i;
-  const comparison=/\b(?:compare|compares|comparing|comparison of)\b[^.;。；]{0,75}$|(?:对比|比较)[^。；]{0,40}$/i;
-  const versus=/^\s*(?:\b(?:versus|vs\.?|outperforms?|as (?:a |the )?baseline)\b|作为(?:基线|对照)|相比)/i;
-  return example.test(before)||comparison.test(before)||versus.test(after)?{...hit,positive:null,comparison:h}:hit;
-}
 function units(r,isBase){
   const ref=r.row.ref;
   return (r.units||[r]).map(u=>{
-    const chain=!!r.units&&u.count>u.own;
+    const hits=u.qualified,mixed=hits.some(h=>h.negative||h.comparison);
+    const chain=!!r.units&&hits.some(h=>h.positive&&h.positive.number!==u.number);
     const path=chain?u.path.join(' → '):u.number;
-    const label=r.units?`权利要求 ${path}`:r.state==='sentence'?'同句':r.state==='paper'?'同篇分处':'正文';
-    const hits=u.hits.map(qualify),mixed=hits.some(h=>h.negative||h.comparison);
+    const label=r.units?`权利要求 ${path}`:r.joint?'同句':hits.filter(h=>h.positive).length>1?'同篇分处':'正文';
     return {r,ref,isBase,id:ref+(u.number?':'+u.number:''),number:u.number||0,label,hits,count:hits.filter(h=>h.positive).length,mixed,
-      strength:r.units?(chain?2:3):r.state==='sentence'?3:1,direct:r.row.relation==='直接反查'};
+      strength:r.units?(chain?2:3):r.joint?3:1,direct:r.row.relation==='直接反查'};
   }).sort(rank);
 }
 
@@ -133,7 +124,16 @@ export function cross(m){
   const summary=!n?'尚未设定技术词。':!external.length?'没有可比对的外部原文。':
     complete.length?`${complete.join('、')} 在同一比对单元内有全部词的肯定线索，仍需核实动作关系。`:
     absent.length?`外部原文尚缺肯定线索：${absent.join('、')}。`:'线索分散在不同资料或独立权项，不能合并为同一披露。';
-  return {rows,summary};
+  const additional=new Set();
+  for(const row of rows){
+    if(!row.number)continue;
+    row.hits.forEach((h,i)=>{
+      if(h.positive)return;
+      const other=m.all.find(u=>u.ref===row.ref&&u.hits[i].positive);
+      if(other)additional.add(other);
+    });
+  }
+  return {rows,summary,additional:[...additional]};
 }
 
 export function report(m){
@@ -167,6 +167,9 @@ export function report(m){
     u.hits.forEach((h,i)=>out.push(`- ${md(m.rows[i].term)}：${md(evidence(h))}`));
   };
   m.ranked.forEach(unit);
+  if(comparison.additional.length){
+    out.push('','## 其他权项的独立出处 · 不并入最强单元');comparison.additional.forEach(unit);
+  }
   if(m.cautions.length){out.push('','## 语境待核 · 不作肯定反证');m.cautions.forEach(unit);}
   if(m.gap){out.push('','## 组合假设的独立出处');m.gap.sources.forEach(unit);}
   out.push('','## 修改建议','',...m.suggestions.map(x=>'- '+md(x)));

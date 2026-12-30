@@ -62,6 +62,8 @@ async function test(){
   assert.match(view.summary,/不能/);assert.equal(view.rows.filter(u=>u.isBase).length,1);
   assert.match(cross(build('The device of claim 1,')).summary,/T01/);
   const md=report(split);assert.match(md,/交叉比对/);assert.match(md,/批次记录/);
+  assert.match(md,/T01 · 权利要求 2[\s\S]*A separate device using neighbor sampling/,'separate claim needs its own evidence');
+  assert.equal(view.additional[0].id,'T01:2');
   assert.match(md,/HTTP 503 &lt;oops&gt;/);assert.doesNotMatch(md,/<oops>/);
   assert.match(md,/比较或举例/);assert.match(md,/疑似否定/);assert.match(md,/偏移/);
   assert.match(cross(model).summary,/没有可比对/);

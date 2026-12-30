@@ -40,6 +40,21 @@ async function test(){
   assert.equal(example.count,2,'V9.5 literal witnesses must not be changed');
   const versus=paper('P22','We compare a gated encoder with neighbor sampling.');
   assert.equal(build([versus]).lead,null);
+  const compareSentence='We compare a gated encoder against neighbor sampling.';
+  for(const text of [compareSentence+' '+both,both+' '+compareSentence]){
+    const m=build([paper('P30',text)]);
+    assert.equal(m.lead?.count,2,'a comparison must not hide an independent use statement');
+    assert.equal(m.lead.label,'同句');
+    assert.ok(m.lead.hits.every(h=>h.positive.quote===both&&h.comparison.quote===compareSentence));
+  }
+  const separate=build([paper('P31',compareSentence+' We use a gated encoder. We use neighbor sampling.')]);
+  assert.equal(separate.lead?.label,'同篇分处','do not transfer the comparison sentence label to separate witnesses');
+  const wrapped='We conduct a controlled compar- ison between a gated encoder and neighbor sampling.';
+  assert.equal(build([paper('P32',wrapped)]).lead,null,'PDF-wrapped comparison is not an adopted method');
+  const adopted=build([paper('P33',wrapped+' A gated encoder incorporates biases. We apply a gated encoder to each input.')]);
+  assert.match(adopted.lead.hits[0].positive.quote,/We apply/);
+  assert.equal(adopted.lead.hits[0].comparison.quote,wrapped);
+  console.log('PASS: comparator order and PDF word breaks, independent use statements, qualified joint versus distributed witnesses.');
   assert.equal(build([paper('P23','We use a gated encoder to compare against neighbor sampling.')]).lead.count,1);
   console.log('PASS: unread, failed and unparsed sources, seed identity, PDF duplicates, negative-only signals.');
 

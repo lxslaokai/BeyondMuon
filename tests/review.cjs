@@ -78,7 +78,7 @@ async function test(){
     assert.equal(sent.length,1,'opening analysis must not fetch documents');
     await p.click('#ivNext');await p.waitForSelector('#reviewFetch');
     await p.keyboard.press('Escape');
-    await p.click('[data-original="0"]');await p.waitForSelector('#reviewPanel');
+    await p.click('[data-original="0"]');await p.waitForSelector('#reviewSources [data-source-ref]');
     assert.equal(sent.length,1);assert.match(await p.innerText('#reviewPanel'),/仅题录/);
     await p.click('[data-source-ref=P01]');await p.click('#reviewFetch');await p.waitForSelector('#reviewError');
     assert.match(await p.innerText('#reviewError'),/503/);assert.equal(await p.locator('[data-witness]').count(),0);
@@ -134,7 +134,7 @@ async function test(){
     await p.selectOption('#reviewIdea','1');await p.waitForSelector('#ivSettings');await p.click('#ivSettings');
     assert.equal(await p.inputValue('#ivCondition'),'');
     console.log('PASS: counterevidence, claim context, local hypotheses, directional threshold, sanitized export, five widths and idea isolation.');
-    await p.keyboard.press('Escape');await p.click('[data-original="1"]');await p.waitForSelector('#reviewPanel');
+    await p.keyboard.press('Escape');await p.click('[data-original="1"]');await p.waitForSelector('#reviewEdit');
     await p.click('#reviewEdit');assert.doesNotMatch(await p.inputValue('#reviewTerms'),/momentum/);
     await p.keyboard.press('Escape');await p.click('[data-original="0"]');await p.waitForSelector('#reviewForget');
     await p.click('#reviewEdit');assert.match(await p.inputValue('#reviewTerms'),/momentum/);await p.click('#reviewApply');

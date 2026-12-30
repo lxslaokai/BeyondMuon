@@ -44,7 +44,7 @@ function matrix(m,quote){
 }
 
 function comparison(m,proofs){
-  const {rows,summary}=cross(m);
+  const {rows,summary,additional}=cross(m);
   const cell=(u,hit,i)=>{
     const link=(h,label,kind)=>!h?'':`<button class="link ${kind}" data-proof="${proofs.push({h,u})-1}" title="${esc(h.quote)}">
       ${ico(kind==='positive'?'FileText':'CircleAlert')}<span>${label}<small>${esc(h.label)}</small></span></button>`;
@@ -59,6 +59,8 @@ function comparison(m,proofs){
         <small>${esc(u.isBase?'研究起点':u.r.row.relation)} · ${u.count}/${m.groups.length}${u.r.state==='split'?' · 跨项分散':''}</small>
         <button class="cx-title" data-open-ref="${esc(u.ref)}">${esc(u.r.row.title)}</button></th>${u.hits.map((h,i)=>cell(u,h,i)).join('')}</tr>`).join('')}
     </tbody></table>`:''}
+    ${additional.length?`<details id="ivOther"><summary>其他权项的独立出处 · ${additional.length}（不合并）</summary>${additional.map(u=>
+      `<button class="link" data-unit="${esc(u.id)}">${ico('FileText')}${esc(u.ref+' · '+u.label+' · '+m.rows.filter((_,i)=>u.hits[i].positive).map(x=>x.term).join('、'))}</button>`).join('')}</details>`:''}
     ${limited.length?`<details><summary>受限来源 · ${limited.length}</summary>${limited.map(({r,error})=>
       `<button class="link" data-open-ref="${esc(r.row.ref)}">${esc(r.row.ref+' · '+(error||r.coverage))}</button>`).join('')}</details>`:''}
     ${m.history.length?`<details><summary>近期批次 · ${m.history.length}</summary>${m.history.slice().reverse().map(batch=>`<p>${esc(stamp(batch[0].at))}　${esc(batch.map(e=>e.ref+' '+e.outcome).join(' · '))}</p>`).join('')}</details>`:''}</div>`;
