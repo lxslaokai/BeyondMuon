@@ -131,7 +131,7 @@ export function mount(root,input,s,index,showSource,mark){
     if(threshold&&minimum(metric,threshold)===null){
       get('#ivError').textContent='请填写主指标，并将最低改善幅度设为正数。';return;
     }
-    if(settings.base!==val('Base')){delete settings.focus;delete s.mechanism;alignment=null;}
+    if((settings.base||'')!==val('Base')){delete settings.focus;delete s.mechanism;alignment=null;}
     Object.assign(settings,{actions:Object.fromEntries(m.groups.map(([word],i)=>[word,val('Action'+i)])),base:val('Base'),
       metric,threshold,direction:val('Direction'),condition:val('Condition'),effect:val('Effect')});
     draw();get('#ivSettings').focus();

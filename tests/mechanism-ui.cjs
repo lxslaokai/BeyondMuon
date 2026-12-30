@@ -36,7 +36,10 @@ async function run(){
       assert.equal(await p.innerText('#ivContext mark'),word);await p.click('#ivBack');
       assert.ok(await b.evaluate(n=>n===document.activeElement));
     }
-    await p.click('[data-vote=comparable]');await p.selectOption('#mcPair','1');
+    await p.click('[data-vote=comparable]');
+    await p.click('#ivSettings');await p.fill('#ivMetric','runtime ms');await p.click('#ivApply');
+    assert.equal(await p.getAttribute('[data-vote=comparable]','aria-pressed'),'true','a metric edit should not clear the vote');
+    await p.selectOption('#mcPair','1');
     assert.equal(await p.getAttribute('[data-vote=pending]','aria-pressed'),'true');
     assert.match(await p.innerText('#ivMechanism'),/触发条件：/);await p.click('[data-vote=different]');
     await p.screenshot({path:join(out,'trigger-1440.png')});
@@ -45,6 +48,8 @@ async function run(){
     const download=p.waitForEvent('download');await p.click('#ivExport');const md=readFileSync(await (await download).path(),'utf8');
     for(const word of ['人工：可比对','人工：有区别','人工：待复核','未执行','合成示例','疑似否定','不能作为查新证据'])assert.ok(md.includes(word),word);
     assert.doesNotMatch(md,/https?:\/\//);await p.click('[data-vote=pending]');
+    await p.click('#ivSettings');await p.selectOption('#ivBase','P01');await p.click('#ivApply');
+    assert.equal(await p.getAttribute('[data-vote=pending]','aria-pressed'),'true','base change invalidates prior votes');
     await p.selectOption('#ivExampleCase','split');await p.selectOption('#ivExampleCase','bilingual');
     assert.equal(await p.getAttribute('[data-vote=pending]','aria-pressed'),'true');
     assert.deepEqual(await (await p.request.get(base+'/api/jobs')).json(),[]);
