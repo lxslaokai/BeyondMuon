@@ -127,6 +127,28 @@ class WebTests(unittest.TestCase):
         self.assertEqual(self.request('/api/jobs', dict(topic='abc', model=saved))[0], 400)
         self.assertFalse(self.storage.exists())
 
+    def test_plan_is_local_read_only_and_job_wide(self):
+        key = '1234567812345678'
+        route = '/api/reading/plan?job='+key
+        self.assertEqual(self.request(route)[0], 400)
+        papers = [dict(ref='P01',url='https://arxiv.org/abs/2401.12345v2',snippet='private'),
+                  dict(ref='P02',url='https://doi.org/10.1234/ABC'),
+                  dict(ref='P03',url='https://arxiv.org.evil.invalid/abs/2401.12345')]
+        url = 'https://api.semanticscholar.org/graph/v1/patent/US123456A1?fields=claims'
+        patents = [dict(ref='T01',url=url,sources=['s2pat']),dict(ref='T02',url=url,sources=['epmc']),
+                   dict(ref='T03',url=url.replace('123456A1','ABCDEF'),sources=['s2pat'])]
+        self.srv.jobs.entries[key] = dict(status='done',result=dict(papers=papers,patents=patents))
+        self.srv.jobs.documents[key] = {'P02':{'text':'private'}}
+        with patch('agent.originals.resolve',side_effect=AssertionError), patch('agent.reading.fetch',side_effect=AssertionError):
+            code,plan = self.request(route)
+        self.assertEqual(code,200)
+        self.assertEqual(plan,dict(limit=8,taken=['P02'],busy=False,targets={
+            'P01':{'kind':'pdf','id':'2401.12345v2'},'P02':{'kind':'excerpt','id':'10.1234/abc'},
+            'T01':{'kind':'claims','id':'US123456A1'}}))
+        self.srv.jobs.loading.add(key)
+        self.assertTrue(self.request(route)[1]['busy'])
+        self.assertNotEqual(self.request(route,{})[0],200)
+
     def test_identify_only_the_same_installation(self):
         self.assertEqual(self.request('/api/health')[1]['version'], '10.0')
         self.assertTrue(web.same_instance(self.srv.server_port))

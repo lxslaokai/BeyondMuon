@@ -10,6 +10,7 @@ from xml.etree.ElementTree import ParseError
 from . import adviser, catalog, patents, reading, sources
 
 PDF_LIMIT = 12 * 1024 * 1024
+DOCUMENT_LIMIT = 8
 ARXIV = r'\d{4}\.\d{4,5}(?:v[1-9]\d{0,3})?'
 
 
@@ -31,23 +32,36 @@ def _identity(paper, title, expected):
     raise reading.Problem('无法从 PDF 首页核对题名或编号，未加入。请检查文件及文字层。')
 
 
-def _read(row, raw):
-    link = row['url']
+def target(row):
+    """The local preview and the fetcher must agree on the public identifier."""
+    link = row.get('url') or ''
     if row['ref'].startswith('T'):
         match = re.fullmatch(re.escape(patents.BASE)+r'([A-Z0-9]+)(?:\?fields=[a-zA-Z,]+)?',link)
-        if not match or raw is not None:
+        if match and 's2pat' in row.get('sources', []) and patents.CODE.fullmatch(match[1]):
+            return dict(kind='claims', id=match[1])
+        return None
+    match = re.fullmatch(r'https://arxiv\.org/abs/('+ARXIV+r')',link)
+    if match:
+        return dict(kind='pdf', id=match[1])
+    doi = catalog.doi(link) if link.startswith('https://doi.org/') else ''
+    return dict(kind='excerpt', id=doi) if doi else None
+
+
+def _read(row, raw):
+    source = target(row)
+    if row['ref'].startswith('T'):
+        if not source or raw is not None:
             raise reading.Problem('没有可读取的权项编号，请核对原始公报。')
-        result = catalog.claims(dict(kind='patent',sources=row['sources'],id='pat:'+match[1]))
+        result = catalog.claims(dict(kind='patent',sources=row['sources'],id='pat:'+source['id']))
         return dict(kind='claims',identity='索引公开号一致 · 待核公报',**result)
 
-    match = re.fullmatch(r'https://arxiv\.org/abs/('+ARXIV+r')',link)
-    arxiv = match[1] if match else ''
-    doi = catalog.doi(link) if link.startswith('https://doi.org/') else ''
-    if not arxiv and not doi:
+    if not source:
         raise reading.Problem('未识别可信的论文编号。')
+    link = row['url']
+    arxiv = source['id'] if source['kind']=='pdf' else ''
     local = raw is not None
-    if not local and doi:
-        paper = reading.enrich(dict(doi=doi,parts=[]))
+    if not local and source['kind']=='excerpt':
+        paper = reading.enrich(dict(doi=source['id'],parts=[]))
         return dict(kind='excerpt',identity='正文 DOI 一致 · Europe PMC 节选',paper=paper,
                     url='https://europepmc.org/articles/'+paper['pmcid'])
     if not local:

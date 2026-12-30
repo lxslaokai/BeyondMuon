@@ -60,6 +60,14 @@ class Jobs:
             self._completed(key)
             return list(self.documents.get(key, {}).values())
 
+    def reading_plan(self, key):
+        with self.lock:
+            data = self._completed(key)
+            targets = {row['ref']:target for row in data['papers']+data['patents']
+                       if (target := originals.target(row))}
+            return dict(limit=originals.DOCUMENT_LIMIT, taken=list(self.documents.get(key, {})),
+                        busy=key in self.loading, targets=targets)
+
     def original(self, key, ref, raw=None, *, forget=False):
         with self.lock:
             data = self._completed(key)
@@ -76,8 +84,8 @@ class Jobs:
                 if raw is not None:
                     raise reading.Problem('请先移除旧材料再导入。')
                 return docs[ref]
-            if len(docs)>=8:
-                raise reading.Problem('每个任务最多保留 8 份原文，请先移除一份。')
+            if len(docs)>=originals.DOCUMENT_LIMIT:
+                raise reading.Problem(f'每个任务最多保留 {originals.DOCUMENT_LIMIT} 份原文，请先移除一份。')
             self.loading.add(key)
         try:
             doc = originals.resolve(row, raw)
@@ -224,6 +232,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, research.replay())
             elif path == '/api/reading/originals':
                 return self.reply(200,jobs.originals(parse_qs(url.query).get('job',[''])[0]))
+            elif path == '/api/reading/plan':
+                return self.reply(200,jobs.reading_plan(parse_qs(url.query).get('job',[''])[0]))
             elif path == '/api/topics/list':
                 return self.reply(200,jobs.topics.listing())
             elif path == '/v5.json':
