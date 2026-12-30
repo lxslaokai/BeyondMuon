@@ -12,7 +12,7 @@ function related(a,b){
     (!a.row.ref.startsWith('T')&&!b.row.ref.startsWith('T')&&same(norm(a.row.title),norm(b.row.title)));
 }
 function baseline(r,topic,base){
-  return r.row.ref===base||same(norm(topic),norm(r.row.title))||same(arxiv(topic),arxiv(r.row.url))||
+  return r.row.ref===base||(!r.row.ref.startsWith('T')&&same(norm(topic),norm(r.row.title)))||same(arxiv(topic),arxiv(r.row.url))||
     same(doi(topic),doi(r.row.url))||same(clean(topic).toUpperCase(),r.doc?.code);
 }
 const rank=(a,b)=>b.count-a.count||b.strength-a.strength||Number(a.mixed)-Number(b.mixed)||

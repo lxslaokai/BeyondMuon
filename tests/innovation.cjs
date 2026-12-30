@@ -41,6 +41,8 @@ async function test(){
   const ambiguous=patent('T03',term1+'2. The method of claim 1 or 3, using neighbor sampling.');
   const chain=patent('T04',term1+'2. The method of claim 1, using neighbor sampling.');
   const whole=patent('T05','1. A device using an encoding gate and neighbor sampling.');
+  assert.equal(analyze({topic:whole.row.title,idea,groups,results:[whole]}).lead?.ref,'T05','short matching patent title is not an identifier');
+  assert.equal(analyze({topic:'US123456A1',idea,groups,results:[whole]}).lead,null);
   const isolated=build([split,ambiguous]);
   assert.equal(isolated.lead.count,1);assert.equal(isolated.gap,null,'independent claims of one patent are not two publications');
   assert.equal(isolated.rows.filter(r=>r.hit.positive).length,1);
